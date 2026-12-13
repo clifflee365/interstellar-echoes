@@ -1,4 +1,5 @@
 import { bindings, defineConfig } from 'cf/config'
+import { statSync } from 'node:fs'
 
 export default defineConfig({
   worker: {
@@ -11,6 +12,7 @@ export default defineConfig({
     assets: { runWorkerFirst: ['/api/*', '/audio/xingji-music.m4a'], notFoundHandling: 'none' },
     env: {
       ASSETS: bindings.assets(),
+      MUSIC_BYTES: bindings.text(String(statSync(new URL('./public/audio/xingji-music.m4a', import.meta.url)).size)),
       GEMINI_API_KEY: bindings.secret(),
       GEMINI_MODEL: bindings.text('gemini-4-neon'),
       PLAYER_LIMIT: bindings.rateLimit({ namespace: '9273101', simple: { limit: 10, period: 60 } }),

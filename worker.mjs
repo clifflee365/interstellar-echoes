@@ -19,18 +19,20 @@ async function readTurn(request) {
 }
 
 // Workers Static Assets can return 200 even for the short probes used by media players.
-async function soundtrack(request, assets) {
+async function soundtrack(request, env) {
   if (!['GET','HEAD'].includes(request.method)) return error(405, 'invalid_request')
-  const full = await assets.fetch(new URL(request.url).origin + '/audio/xingji-music.m4a')
+  const full = await env.ASSETS.fetch(new URL(request.url).origin + '/audio/xingji-music.m4a')
   if (full.status !== 200) return full
   const headers = new Headers(full.headers)
   headers.set('Accept-Ranges', 'bytes')
   headers.set('Content-Type', 'audio/mp4')
+  // The asset binding may stream the file without a Content-Length header.
+  const size = Number(headers.get('Content-Length') || env.MUSIC_BYTES)
+  if (size) headers.set('Content-Length', String(size))
   if (request.method === 'HEAD') {
     await full.body?.cancel()
     return new Response(null, { headers })
   }
-  const size = Number(headers.get('Content-Length'))
   const requested = request.headers.get('Range')
   if (!requested || !size) return new Response(full.body, { headers })
   const range = byteRange(requested, size)
@@ -49,7 +51,7 @@ async function soundtrack(request, assets) {
 export default {
   async fetch(request, env) {
     const { pathname, origin } = new URL(request.url)
-    if (pathname === '/audio/xingji-music.m4a') return soundtrack(request, env.ASSETS)
+    if (pathname === '/audio/xingji-music.m4a') return soundtrack(request, env)
     const key = env.GEMINI_API_KEY?.trim()
     const model = env.GEMINI_MODEL || 'gemini-4-neon'
     if (pathname === '/api/status' && ['GET', 'HEAD'].includes(request.method)) {

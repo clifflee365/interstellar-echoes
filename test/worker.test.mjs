@@ -51,9 +51,9 @@ test('Worker forwards a valid crew request and returns just the reply', async t 
 
 test('Worker serves the bundled audio with playable range responses', async () => {
   const track = origin + '/audio/xingji-music.m4a'
-  const env = { ASSETS:{ fetch: async url => {
+  const env = { MUSIC_BYTES:'10', ASSETS:{ fetch: async url => {
     assert.equal(url, track)
-    return new Response('0123456789', { headers:{ 'Content-Length':'10' } })
+    return new Response('0123456789')
   } } }
   for (const [range, status, content, contentRange] of [
     [null,200,'0123456789',null], ['bytes=0-1',206,'01','bytes 0-1/10'],
