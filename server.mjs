@@ -1,3 +1,4 @@
+import { byteRange } from './media.mjs'
 import { createServer } from 'node:http'
 import { createReadStream } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
@@ -21,16 +22,6 @@ const types = {
 function send(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(data))
-}
-
-// The media element probes the MP4 header and can seek into the track when looping.
-function byteRange(value, size) {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(value)
-  if (!match || (!match[1] && !match[2])) return null
-  const [, first, last] = match
-  const start = first ? Number(first) : Math.max(size - Number(last), 0)
-  const end = first && last ? Math.min(Number(last), size - 1) : size - 1
-  return start <= end ? { start, end } : null
 }
 
 async function staticFile(path, req, res, root) {

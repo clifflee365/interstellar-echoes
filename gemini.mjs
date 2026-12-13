@@ -33,7 +33,7 @@ export async function askGemini(turn, { key, model, fetchImpl, timeoutMs = 25000
   const timeout = AbortSignal.timeout(timeoutMs)
   try {
     const response = await fetchImpl(endpoint, {
-      method: 'POST', redirect: 'error',
+      method: 'POST', redirect: 'manual',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key, 'Api-Revision': '2026-05-20' },
       body: JSON.stringify(interaction(turn, model)),
       signal: AbortSignal.any([timeout, signal])

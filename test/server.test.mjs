@@ -109,6 +109,7 @@ test('sends scoped bilingual turns and returns only final model text', async t =
     const [url, options] = fetchImpl.mock.calls.at(-1).arguments
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions')
     assert.equal(options.headers['x-goog-api-key'], key)
+    assert.equal(options.redirect, 'manual')
     assert.equal(options.headers['Api-Revision'], '2026-05-20')
     assert.ok(!options.body.includes(key))
     const data = JSON.parse(options.body)

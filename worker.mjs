@@ -1,3 +1,4 @@
+import { byteRange } from './media.mjs'
 import { askGemini, parseTurn } from './gemini.mjs'
 
 const json = (status, body) => Response.json(body, {
@@ -17,10 +18,38 @@ async function readTurn(request) {
   return parseTurn(text + decoder.decode())
 }
 
-// Static assets are served by Cloudflare before this handler, except for /api/*.
+// Workers Static Assets can return 200 even for the short probes used by media players.
+async function soundtrack(request, assets) {
+  if (!['GET','HEAD'].includes(request.method)) return error(405, 'invalid_request')
+  const full = await assets.fetch(new URL(request.url).origin + '/audio/xingji-music.m4a')
+  if (full.status !== 200) return full
+  const headers = new Headers(full.headers)
+  headers.set('Accept-Ranges', 'bytes')
+  headers.set('Content-Type', 'audio/mp4')
+  if (request.method === 'HEAD') {
+    await full.body?.cancel()
+    return new Response(null, { headers })
+  }
+  const size = Number(headers.get('Content-Length'))
+  const requested = request.headers.get('Range')
+  if (!requested || !size) return new Response(full.body, { headers })
+  const range = byteRange(requested, size)
+  if (!range) {
+    await full.body?.cancel()
+    return new Response(null, { status:416, headers: { 'Content-Range':'bytes */' + size } })
+  }
+  const {start,end} = range
+  headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size)
+  headers.set('Content-Length', String(end-start+1))
+  // Stream normal playback directly. Only slice the fixed-size bundled track for partial seeks.
+  const data = start === 0 && end === size-1 ? full.body : (await full.arrayBuffer()).slice(start,end+1)
+  return new Response(data, { status:206, headers })
+}
+
 export default {
   async fetch(request, env) {
     const { pathname, origin } = new URL(request.url)
+    if (pathname === '/audio/xingji-music.m4a') return soundtrack(request, env.ASSETS)
     const key = env.GEMINI_API_KEY?.trim()
     const model = env.GEMINI_MODEL || 'gemini-4-neon'
     if (pathname === '/api/status' && ['GET', 'HEAD'].includes(request.method)) {

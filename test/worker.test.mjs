@@ -48,3 +48,21 @@ test('Worker forwards a valid crew request and returns just the reply', async t 
   assert.equal(options.headers['x-goog-api-key'], key)
   assert.match(JSON.parse(options.body).system_instruction, /^You are CASE,/)
 })
+
+test('Worker serves the bundled audio with playable range responses', async () => {
+  const track = origin + '/audio/xingji-music.m4a'
+  const env = { ASSETS:{ fetch: async url => {
+    assert.equal(url, track)
+    return new Response('0123456789', { headers:{ 'Content-Length':'10' } })
+  } } }
+  for (const [range, status, content, contentRange] of [
+    [null,200,'0123456789',null], ['bytes=0-1',206,'01','bytes 0-1/10'],
+    ['bytes=0-',206,'0123456789','bytes 0-9/10'], ['bytes=7-',206,'789','bytes 7-9/10'],
+    ['bytes=14-',416,'','bytes */10']
+  ]) {
+    const response = await worker.fetch(new Request(track, { headers:range ? {Range:range} : {} }), env)
+    assert.equal(response.status,status)
+    assert.equal(response.headers.get('Content-Range'),contentRange)
+    assert.equal(await response.text(),content)
+  }
+})

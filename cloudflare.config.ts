@@ -8,8 +8,9 @@ export default defineConfig({
     domains: ['interstellar-echoes.ai72labs.com'],
     workersDev: false,
     previewUrls: false,
-    assets: { runWorkerFirst: ['/api/*'], notFoundHandling: 'none' },
+    assets: { runWorkerFirst: ['/api/*', '/audio/xingji-music.m4a'], notFoundHandling: 'none' },
     env: {
+      ASSETS: bindings.assets(),
       GEMINI_API_KEY: bindings.secret(),
       GEMINI_MODEL: bindings.text('gemini-4-neon'),
       PLAYER_LIMIT: bindings.rateLimit({ namespace: '9273101', simple: { limit: 10, period: 60 } }),
