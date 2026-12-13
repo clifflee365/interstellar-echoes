@@ -39,17 +39,30 @@ export function wordmark() {
 }
 
 export function portrait(who) {
-  if (who !== 'TASK' && who !== 'CASE') return `<span class="portrait mira">${icon('mail')}</span>`
-  const task = who === 'TASK'
-  return `<span class="portrait ${who}"><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
-    <path fill="#546684" d="M7 24h18v2h3v4H4v-4h3zM2 12h28v9H2z"/>
-    <path fill="#a2abc1" d="M6 8h20v14h-2v2H8v-2H6z"/>
-    <path fill="#e1e6ec" d="M5 10h2V8h2V6h14v2h2v2h2v10h-2v2H7v-2H5z"/>
-    <path fill="#283247" d="M7 12h2v-2h14v2h2v6h-2v2H9v-2H7zM11 24h10v4H11z"/>
-    <path fill="#0a1121" d="M9 12h14v6H9z"/>
-    ${task ? '<path fill="currentColor" d="M3 13h2v6H3zm24 0h2v6h-2zM10 14h12v2H10zm4 12h4v2h-4zM7 7h3v2H7z"/><path fill="#fff9db" d="M16 14h4v2h-4z"/>' :
-    '<path fill="#607493" d="M15 3h2v4h-2z"/><path fill="currentColor" d="M14 2h4v3h-4zM11 13h3v4h-3zm7 0h3v4h-3zM2 14h3v4H2zm25 0h3v4h-3zM14 26h4v2h-4z"/>'}
-    </svg></span>`
+  const machine = who==='TARS'||who==='CASE'
+  const suit = who==='log'||who==='amelia'||who==='romilly'||who==='mann'
+  const hair = {murph:'#ab5227',birthday:'#b4552a',tom:'#925436',professor:'#bec0ce',doctor:'#644939',mann:'#b78c54'}[who]||'#382731'
+  const face = who==='romilly'?'#9e664a':'#efb283'
+  const shade = who==='romilly'?'#674239':'#c6805b'
+  const long = ['murph','birthday','amelia'].includes(who)
+  const columns = [6,11,16,21].map((x,i)=>`<g transform="translate(${x} ${who==='TARS'?3:4})">
+    <rect width="5" height="25" fill="#171c2a"/>
+    <rect width="4" height="24" fill="${i%2?'#8993aa':'#b8c1cf'}"/>
+    <path d="M0 0h4v1H0zM0 1h1v22H0z" fill="#dde3e9"/>
+    <path d="M1 12h3v1H1zM1 20h3v1H1zM1 2h2v1H1z" fill="#59627b"/>
+    </g>`).join('')
+  const bot = `${columns}<path d="M11 8h10v6H11zM7 7h2v1H7zM22 7h2v1h-2z" fill="#10192c"/>
+    <path d="M12 9h7v1h-7zM12 11h3v1h-3zM18 12h2v1h-2zM7 9h1v1H7z" fill="currentColor"/>
+    <path d="M13 15h2v1h-2zM16 15h3v1h-3z" fill="#202539"/>`
+  const person = `<path fill="#171d2d" d="M9 6h2V4h10v2h2v3h2v11h-3v3h-3v2h6v2h3v4H4v-4h3v-2h6v-2h-3v-3H7V9h2z"/>
+    <path fill="${hair}" d="M9 7h2V5h10v2h2v2h1v10H8V9h1z${long?'M7 11h3v14H6v-6h1zM22 12h3v7h1v6h-4z':''}"/>
+    <path fill="${shade}" d="M10 12h12v8h-2v2h-2v4h-5v-4h-2v-2h-1zM8 15h2v3H8zM22 15h2v3h-2z"/>
+    <path fill="${face}" d="M11 12h3v-2h5v1h2v2h1v6h-2v2h-2v1h-4v-1h-2v-3h-1z"/>
+    <path fill="#302433" d="M12 14h2v2h-2zM18 14h2v2h-2zM15 19h3v1h-3z"/>
+    <path fill="${suit?'#c2ccda':'#48577c'}" d="M7 26h5v-2h2v2h5v-2h2v2h4v2h2v3H5v-3h2z"/>
+    <path fill="${suit?'#f7f5eb':'#7f90aa'}" d="M7 26h5v1h3v1H7zM20 26h5v2h-6v-1h1z"/>
+    <path fill="#d7793b" d="M7 29h4v1H7z"/>`
+  return `<span class="portrait ${machine?who:'person'}"><svg viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${machine?bot:person}</svg></span>`
 }
 
 export function stars(canvas) {
@@ -85,4 +98,21 @@ export function stars(canvas) {
     }
   }
   requestAnimationFrame(frame)
+}
+
+
+export function watchFace() {
+  const ticks=Array.from({length:60},(_,i)=>`<path d="M32 11v${i%5?1:4}" stroke-width="${i%5?1:2}" transform="rotate(${i*6} 32 32)" />`).join('')
+  return `<svg class="watch-face" aria-hidden="true" viewBox="0 0 64 64" shape-rendering="crispEdges">
+    <rect x="20" width="24" height="64" fill="#67392d"/>
+    <path d="M22 0v64M42 0v64" stroke="#eda769" stroke-dasharray="3 2"/>
+    <rect x="57" y="29" width="5" height="7" fill="#91a0ba"/>
+    <circle cx="32" cy="32" r="27" fill="#52647e"/>
+    <circle cx="32" cy="31" r="26" fill="#e5e6dd"/>
+    <circle cx="32" cy="32" r="24" fill="#0a1121" stroke="#74889a" stroke-width="2"/>
+    <g stroke="#ffe6b8">${ticks}</g>
+    <path d="M21 25L32 32L46 23" fill="none" stroke="#e5f5ff" stroke-width="2"/>
+    <path id="second-hand" d="M32 38V12" stroke="#ff8f40" stroke-width="1.5"/>
+    <circle cx="32" cy="32" r="2" fill="#ffb762"/>
+  </svg>`
 }

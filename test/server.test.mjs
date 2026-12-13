@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createGameServer } from '../server.mjs'
 
-const user = { robot: 'TASK', lang: 'zh', message: '我们在哪儿？' }
+const user = { robot: 'TARS', lang: 'zh', message: '我们在哪儿？' }
 const key = 'test-key-never-send'
 
 async function start(t, options) {
@@ -24,19 +24,55 @@ async function start(t, options) {
 }
 
 test('serves game files only, including when a public symlink points outside', async t => {
-  const temp = await realpath(await mkdtemp(join(tmpdir(), 'tidewalker-')))
+  const temp = await realpath(await mkdtemp(join(tmpdir(), 'endurance-')))
   t.after(() => rm(temp, { recursive: true, force: true }))
   const root = join(temp, 'public')
   await mkdir(root)
   await writeFile(join(root, 'index.html'), 'play')
   await writeFile(join(temp, 'secret.js'), key)
   await symlink('../secret.js', join(root, 'link.js'))
+  await writeFile(join(root, 'screenplay.pdf'), 'private reference')
+  await symlink('screenplay.pdf', join(root, 'alias.txt'))
   const { origin } = await start(t, { root })
   const page = await fetch(origin)
   assert.equal(await page.text(), 'play')
   assert.match(page.headers.get('content-type'), /text\/html/)
-  for (const path of ['/.env', '/server.mjs', '/link.js', '/..%2fsecret.js']) {
+  for (const path of ['/.env', '/server.mjs', '/link.js', '/..%2fsecret.js', '/screenplay.pdf', '/alias.txt']) {
     assert.equal((await fetch(origin + path)).status, 404)
+  }
+})
+
+test('M4A playback supports HEAD, complete files, byte probes and seeking', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'endurance-audio-')))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await writeFile(join(root, 'track.m4a'), '0123456789')
+  const { origin } = await start(t, { root })
+  const url = origin + '/track.m4a'
+  const head = await fetch(url, { method: 'HEAD', headers: { Range: 'bytes=0-1' } })
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('content-type'), 'audio/mp4')
+  assert.equal(head.headers.get('content-length'), '10')
+  assert.equal(head.headers.get('accept-ranges'), 'bytes')
+  assert.equal(await head.text(), '')
+  const full = await fetch(url)
+  assert.equal(full.status, 200)
+  assert.equal(await full.text(), '0123456789')
+  for (const [range, expected, body] of [
+    ['0-1', '0-1', '01'], ['5-', '5-9', '56789'], ['-3', '7-9', '789'],
+    ['9-11', '9-9', '9'], ['-20', '0-9', '0123456789']
+  ]) {
+    const part = await fetch(url, { headers: { Range: 'bytes=' + range } })
+    assert.equal(part.status, 206)
+    assert.equal(part.headers.get('content-type'), 'audio/mp4')
+    assert.equal(part.headers.get('content-range'), 'bytes ' + expected + '/10')
+    assert.equal(part.headers.get('content-length'), String(body.length))
+    assert.equal(await part.text(), body)
+  }
+  for (const range of ['10-', '4-2', '-0', '-']) {
+    const invalid = await fetch(url, { headers: { Range: 'bytes=' + range } })
+    assert.equal(invalid.status, 416)
+    assert.equal(invalid.headers.get('content-range'), 'bytes */10')
+    assert.equal(await invalid.text(), '')
   }
 })
 
@@ -78,7 +114,8 @@ test('sends scoped bilingual turns and returns only final model text', async t =
     const data = JSON.parse(options.body)
     assert.equal(data.store, false)
     assert.equal(data.model, 'gemini-4-neon')
-    assert.ok(data.system_instruction.includes(turn.robot))
+    assert.ok(data.system_instruction.startsWith('You are ' + turn.robot + ','))
+    for (const name of ['Cooper', 'Murph', 'Endurance']) assert.ok(data.system_instruction.includes(name))
     assert.ok(!data.system_instruction.includes(context))
     assert.match(data.system_instruction, turn.lang === 'en' ? /Use English/ : /Use Simplified Chinese/)
     assert.deepEqual(JSON.parse(data.input), { context, history, message: turn.message })

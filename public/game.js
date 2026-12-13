@@ -1,6 +1,7 @@
-import { icon, portrait, wordmark, stars } from './art.js'
+import { icon, portrait, wordmark, stars, watchFace } from './art.js'
 import { audio } from './audio.js'
-import { script, chapter, freshGame, context, localAnswer, escorting } from './story.js'
+import { script, chapter, freshGame, context, localAnswer, lastStep, signals } from './story.js'
+import { startDock } from './dock.js'
 import { startFlight } from './flight.js'
 
 const $ = selector => document.querySelector(selector)
@@ -9,18 +10,18 @@ const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;'
 const read = key => { try { return JSON.parse(localStorage.getItem('echo.'+key)) } catch { return null } }
 let prefs = {lang:'zh',volume:.45,muted:false,voice:false,assist:false,fast:false,...read('settings')}
 const t = (zh,en) => prefs.lang === 'en' ? en : zh
-let saved = read('state')
-if (!Number.isInteger(saved?.step) || saved.step < 0 || saved.step > 14) saved = null
+let saved = read('film-v1')
+if (!Number.isInteger(saved?.step) || saved.step < 0 || saved.step > lastStep) saved = null
 let game = saved || freshGame(), inGame = false, hasSave = !!saved
-let overlay, stopFlight, selection = 0, typing, toastTimer, bot = 'TASK', pending, recognition
-let api = {configured:false,model:'gemini-4-neon'}, convoy = 0
+let overlay, stopFlight, selection = 0, typing, toastTimer, bot = 'TARS', pending, recognition
+let api = {configured:false,model:'gemini-4-neon'}
 const drafts = {}
 const muted = () => prefs.muted || !prefs.volume
 const write = (key,data) => {
   try { localStorage.setItem('echo.'+key,JSON.stringify(data)) }
   catch { toast(t('无法写入存档，本次进度只在此页有效。','Storage unavailable. Progress lasts for this tab only.')) }
 }
-const save = () => { hasSave = true; write('state',game) }
+const save = () => { hasSave = true; write('film-v1',game) }
 const updatePrefs = () => { write('settings',prefs); audio.setVolume(muted()?0:prefs.volume) }
 function toast(message) {
   const notice = $('#notice')
@@ -34,12 +35,11 @@ const button = (action,text,hot=false,symbol='') => `<button class="btn ${hot?'h
 const chip = (action,name,label) => `<button class="chip" data-action="${action}" title="${label}">${icon(name)}<span>${label}</span></button>`
 
 function topBar() {
-  const [n,title,date] = chapter(game.step,t)
-  const year = game.step<12 ? date : game.route==='crew'? (escorting(game)?2190+convoy*6:2208) : 2190
+  const [n,title,location] = chapter(game.step,t)
   const full = !!document.fullscreenElement
   const sound = control('mute',muted()?'mute':'sound',muted()?t('开启声音','Sound on'):t('静音','Mute'))
   const language = `<button type="button" class="chip lang" data-action="lang" aria-label="${t('Switch to English','切换为中文')}">${icon('globe')}<span class="${t('current','')}">中</span><i>/</i><span class="${t('','current')}">EN</span></button>`
-  hud.innerHTML = inGame ? `<div class="chapter"><strong>${n}</strong><div>${title} <small>${year ? t('地球年 ','Earth year ')+year:''}</small></div></div>
+  hud.innerHTML = inGame ? `<div class="chapter"><strong>${n}</strong><div>${title} <small>${location}</small></div></div>
     ${chip('chat','chat',t('船员通讯','Crew radio'))}${sound}${control('settings','gear',t('游戏设置','Settings'))}${control('home','home',t('返回主菜单','Main menu'))}` :
     `${language}${sound}${document.fullscreenEnabled ? control('fullscreen',full?'contract':'expand',full?t('退出全屏','Exit fullscreen'):t('全屏','Fullscreen')):''}`
 }
@@ -70,7 +70,7 @@ function titleScreen() {
     <footer class="title-foot">
       <div class="key-group"><kbd>↑</kbd><kbd>↓</kbd>${t('选择','Select')}</div>
       <div class="key-group"><kbd>Enter</kbd>${t('确认','Confirm')}</div>
-      <div class="version">${icon('bars')}V1.0.0</div>
+      <div class="version">${icon('bars')}V2.0.0</div>
     </footer>`
   stage.querySelectorAll('.menu-item').forEach((b,i) => {
     b.addEventListener('pointerenter',()=>select(i))
@@ -102,7 +102,7 @@ function go(step) {
   stopMic()
   inGame = true
   game.step = step
-  if (step === 14) game.completed = true
+  if (step === lastStep) game.completed = true
   save()
   render()
 }
@@ -140,14 +140,10 @@ function act(action) {
       break
     case 'reset': confirmReset(); break
     case 'restart': startOver(); break
-    case 'TASK': case 'CASE': bot = action; openChat(false); break
+    case 'TARS': case 'CASE': bot = action; openChat(false); break
     case 'mic': toggleMic(); break
     case 'lock': lockOn(); break
-    case 'crew': case 'beacon':
-      game.route = action; game.escort = null; convoy = 0; go(12); break
-    case 'replay':
-      game.route = ''; game.completed = false; go(11); break
-    case 'back': settings(); break
+    case 'back': closePanel(); break
   }
 }
 
@@ -217,30 +213,24 @@ function speak(line,who) {
   const u = new SpeechSynthesisUtterance(line)
   u.lang = t('zh-CN','en-US')
   u.volume = prefs.volume
-  u.pitch = who === 'TASK' ? .8 : who === 'CASE' ? 1.03 : 1.12
-  u.rate = who === 'TASK' ? 1.06 : .96
+  u.pitch = who === 'TARS' ? .8 : who === 'CASE' ? 1.03 : 1.12
+  u.rate = who === 'TARS' ? 1.06 : .96
   window.speechSynthesis.speak(u)
 }
 function showScene(animate) {
   const s = script(game,t)
   stage.dataset.kind = s.kind || 'story'
-  audio.setScene(s.kind === 'flight' ? 'flight' : s.sky === 'bridge' ? 'bridge' : s.sky === 'home' ? 'ending' : 'relay')
-  if (s.kind === 'flight') return fly()
+  audio.setScene(s.sky)
+  if (['flight','dock'].includes(s.kind)) return fly(s.kind)
+  if (['dust','watch'].includes(s.kind)) return codePanel(s.kind)
   if (s.kind === 'signal') return tuneSignal()
   if (s.kind === 'ending') return ending()
-  const isForm = ['callsign','letter'].includes(s.kind)
-  let actions
-  if (isForm) actions = composer(s.kind)
-  else if (s.kind === 'choice') actions = `<div class="actions choices">
-    ${button('crew',t('亲自护航 · 十八年后返航','Escort fleet · 18 years'))}
-    ${button('beacon',t('交给船员 · 今年返航','Leave crew · Return now'))}
-  </div>`
-  else actions = `<div class="actions">${button('next',s.button,true,'next')}</div>`
-  const reply = game.step===3 || game.step===9 ? game.answers[s.who] : null
+  const actions = s.input ? composer(s.input) : `<div class="actions">${button('next',s.button,true,'next')}</div>`
+  const reply = game.answers[s.answer]
   const source = reply ? `<small>${reply.live && reply.lang===prefs.lang ? 'Gemini' : t('本地对白','Local script')}</small>` : ''
-  const flightStat = game.step===5 && game.flight ? `<div class="stat">${t('航行用时','Flight')} ${game.flight.seconds} s　 ·　${t('碰撞','Impacts')} ${game.flight.hits}</div>` : ''
+  const flightStat = s.flightStat && game.flight ? `<span class="stat">${t('航行用时','Flight')} ${game.flight.seconds} s · ${t('碰撞','Impacts')} ${game.flight.hits}</span>` : ''
   stage.innerHTML = `<section class="box dialogue">
-    <div class="story-row">${portrait(s.who)}
+    <div class="story-row">${portrait(s.actor)}
     <div class="story-copy"><h2 class="speaker ${s.who==='CASE'?'CASE':''}">${s.who} ${source}${flightStat}</h2>
     <p id="line" aria-label="${escapeHTML(s.line)}"></p></div></div>${actions}</section>`
   const el = $('#line')
@@ -256,55 +246,97 @@ function showScene(animate) {
     el.addEventListener('click', finishText)
   } else el.textContent = s.line
   if (animate) {
-    if (game.step===7) audio.play('surf')
+    if (s.surf) audio.play('surf')
     audio.play('message')
     speak(s.line,s.who)
   }
 }
 
 function ending() {
-  const crew = game.route==='crew'
   audio.play('complete')
   stage.innerHTML = `<section class="box ending">
-    <div class="eyebrow">${t('航行结束','END OF VOYAGE')}　/　${crew?'2208':'2190'}</div>
-    <h2>${crew?t('二十一个夏天','Twenty-one summers'):t('两颗守夜的星','Two stars on watch')}</h2>
-    <p>${t('十二艘船都已穿过黑暗。灯塔里，小满一直留着你的那封信。','All twelve ships made it through. In the lighthouse, Mira kept your letter.')}</p>
-    <blockquote>“${escapeHTML(game.letter)}” <small>— ${escapeHTML(game.callsign)}</small></blockquote>
-    <div class="actions">${button('replay',t('重选航线','Choose again'))}${button('home',t('主菜单','Main menu'),true)}</div>
+    <div class="eyebrow">INTERSTELLAR　/　${t('终章','EPILOGUE')}</div>
+    <h2>${t('在新的太阳下','Under a new sun')}</h2>
+    <p>${t('库珀和 TARS 再次启航。飞行记录里，还留着你在墨菲生日那天说的话。','Cooper and TARS set out again. The recorder still holds the words you left on Murph’s birthday.')}</p>
+    <blockquote>“${escapeHTML(game.messages.letter || '')}” <small>— ${t('库珀','Cooper')}</small></blockquote>
+    <div class="actions">${button('reset',t('重新开始','Restart'))}${button('home',t('主菜单','Main menu'),true)}</div>
     </section>`
 }
-function fly() {
-  const escort = escorting(game)
-  convoy = 0
-  topBar()
-  stage.innerHTML = `<section id="flight"><h2></h2><canvas width="480" height="270" id="flightCanvas"></canvas><p></p></section>`
+function fly(kind) {
+  stage.dataset.kind = 'flight'
+  stage.innerHTML = `<section id="flight"><h2></h2><canvas width="480" height="270" id="flightCanvas" tabindex="0"></canvas><p></p></section>`
   flightLabels()
-  stopFlight = startFlight($('#flightCanvas'),{
-    lang:prefs.lang,assist:prefs.assist,variant:escort?1:0,sound:name=>audio.play(name),
-    onBeacon(count) {
-      if (!escort) return
-      convoy = count
-      topBar()
-      flightLabels()
-    },
-    onComplete(stats){
-      if (escort) { game.escort=stats; go(12) }
-      else { game.flight=stats; go(5) }
-    }
+  const launch = kind==='dock' ? startDock : startFlight
+  stopFlight = launch($('#flightCanvas'),{
+    lang:prefs.lang,assist:prefs.assist,sound:name=>audio.play(name),
+    onComplete(stats){ game[kind]=stats; go(game.step+1) }
   })
 }
 function flightLabels() {
-  const escort = escorting(game)
-  const title = escort ? t('护航进度　','Ships guided  ')+convoy*4+' / 12' : t('穿过 3 枚青色信标','Fly through 3 cyan beacons')
+  const docking = script(game,t).kind==='dock'
+  const title = docking ? t('与永恒号对接','Dock with Endurance') : t('穿过 3 枚青色航标','Fly through 3 cyan markers')
   $('#flight h2').textContent = title
   $('#flightCanvas').setAttribute('aria-label',title)
-  $('#flight p').textContent = escort ? t('每穿过一枚青色信标，四艘船获救，地球过去六年。','Each cyan beacon guides four ships through. Six years pass on Earth.') : t('方向键 / WASD 或按住拖动飞船　·　避开陨石','Arrows / WASD or hold and drag to steer  ·  Avoid asteroids')
+  $('#flight p').textContent = docking ?
+    t('按住空格键或画面加速，指针进入绿色区域时松开','Hold Space or press the screen to spin up. Release in the green zone.') :
+    t('方向键 / WASD 或按住拖动飞船　·　避开陨石','Arrows / WASD or hold and drag to steer  ·  Avoid asteroids')
   stopFlight?.setLanguage(prefs.lang)
 }
+
+function codePanel(mode) {
+  const dust = mode==='dust'
+  const sequence = signals[mode]
+  const options = dust ? ['0','1'] : ['.','-']
+  const labels = dust ? [t('细线 0','Thin 0'), t('粗线 1','Thick 1')] : [t('短 ·','Dot ·'),t('长 —','Dash —')]
+  const title = dust ? t('尘埃中的二进制','Binary in the dust') : t('拨动手表秒针','Move the second hand')
+  stage.innerHTML=`<section class="box tuner cipher">
+    <h2>${title}<small></small></h2>
+    <div class="cipher-info">${dust?'':watchFace()}<p>${dust ? t('从左到右读出第一组条纹。细线是 0，粗线是 1。','Read the first group from left to right. Thin lines are 0, thick lines are 1.') :
+      t('跟随 TARS 的摩斯码，依次发送短脉冲和长脉冲。','Trace the Morse sequence from TARS using short and long pulses.')}</p></div>
+    <div class="sequence ${mode}">${[...sequence].map((v,i)=>`<div class="bit" aria-label="${v}"><i class="${v===options[0]?'short':'long'}"></i><b></b></div>`).join('')}</div>
+    <div class="actions">${button('first',labels[0])}${button('second',labels[1])}</div>
+    <div class="actions"><span id="hint" role="status"></span>${button('decode',dust?t('解读坐标','Decode'):t('发送数据','Transmit'),true,'next')}</div>
+    </section>`
+  const decode=$('[data-action=decode]')
+  const keys=[$('[data-action=first]'), $('[data-action=second]')]
+  const status=$('#hint')
+  function update(){
+    const n = game[mode].length
+    if (!dust) {
+      const ticks = [...game.watch].reduce((k,v)=>k+(v==='.'?1:3),0)
+      $('#second-hand').style.transform='rotate('+(ticks*6)+'deg)'
+    }
+    const done = n===sequence.length
+    $('.cipher small').textContent=n+' / '+sequence.length
+    stage.querySelectorAll('.bit').forEach((el,i)=>{
+      el.classList.toggle('current',i===n)
+      el.classList.toggle('correct',i<n)
+      el.querySelector('b').textContent = i>=n?'':dust?sequence[i]:sequence[i]==='.'?'·':'—'
+    })
+    keys.forEach(el=>el.disabled=done)
+    decode.disabled=!done
+    status.textContent=done?t('校验通过','Verified'):''
+    if(done)decode.focus({preventScroll:true})
+  }
+  keys.forEach((el,i)=>el.onclick=()=>{
+    if (sequence[game[mode].length] !== options[i]) {
+      status.textContent=dust?t('再看看线条的粗细','Check the line width'):t('核对脉冲长短','Check pulse length')
+      audio.play('error')
+      return
+    }
+    game[mode]+=options[i]
+    save()
+    audio.play(i?'pickup':'tune')
+    update()
+  })
+  decode.onclick=()=>{if(game[mode]===sequence){audio.play('complete');go(game.step+1)}}
+  update()
+}
+
 function tuneSignal() {
   const slider = (i,label) => `<label>${label}<input type="range" min="1" max="9" id="wave${i}" value="${Number(game.tune[i])}"><output></output></label>`
   stage.innerHTML = `<section class="box tuner">
-    <h2>${icon('bars')}${t('校准接收器','Tune receiver')}<small></small></h2>
+    <h2>${icon('bars')}${t('米勒的信号','Miller\'s signal')}<small></small></h2>
     <p>${t('调节青色波形，让它与橙色信号重合。','Match your cyan wave to the orange signal.')}</p>
     <canvas id="trace" width="270" height="56"></canvas>
     ${slider(0,t('频率','Frequency'))}${slider(1,t('振幅','Amplitude'))}
@@ -337,7 +369,7 @@ function tuneSignal() {
 }
 function locked() { return game.tune[0]===7 && game.tune[1]===3 }
 function lockOn() {
-  if (locked()) { audio.play('complete'); go(7); return }
+  if (locked()) { audio.play('complete'); go(game.step+1); return }
   audio.play('error')
   const [f,a] = game.tune
   $('#hint').textContent = f!==7 ? (f<7?t('提高频率','Raise frequency'):t('降低频率','Lower frequency')) :
@@ -382,7 +414,7 @@ function settings() {
     <label class="pref">${t('音量','Volume')}<input type="range" min="0" max="100" id="volume" value="${volume}"><output>${volume}%</output></label>
     ${toggle('fast',t('即时显示对白','Instant text'))}
     ${window.speechSynthesis?toggle('voice',t('朗读对白','Read dialogue aloud')):''}
-    ${toggle('assist',t('飞行辅助 · 减速','Flight assist · Slower pace'))}
+    ${toggle('assist',t('飞行与对接辅助','Flight and docking assist'))}
     <div class="connection">
       <b>${icon('bars')} ${api.configured?escapeHTML(api.model):t('本地对白','Local dialogue')}</b>
       <p>${api.configured?t('已配置 Gemini。发送的文字和近期对话会传给模型。','Gemini configured. Sent text and recent turns go to the model.'):
@@ -412,9 +444,9 @@ function confirmReset() {
 
 function composer(mode) {
   const key = mode==='chat' ? bot : mode
-  const limit = mode==='callsign'?22:mode==='letter'?180:800
+  const limit = mode==='chat'?800:180
   const prompt = mode==='chat' ? t('与 '+bot+' 对话…','Message '+bot+'…') :
-    mode==='callsign'?t('输入你的呼号…','Your call sign…'):t('给小满的一句话…','Your letter to Mira…')
+    mode==='orders'?t('向 TARS 提问或下达指令…','Ask TARS or give an order…'):t('留给墨菲的话…','A message for Murph…')
   return `<form class="composer" data-mode="${mode}" data-key="${key}">
     <div class="input-row">
       <input name="text" type="text" maxlength="${limit}" value="${escapeHTML(drafts[key] || '')}" placeholder="${prompt}" aria-label="${prompt}" required autocomplete="off">
@@ -430,19 +462,19 @@ function linkLabel() {
 }
 function openChat(pick=true) {
   if (pending) return
-  if (pick && inGame) bot = script(game,t).who==='TASK'||game.step<5?'TASK':'CASE'
+  if (pick && inGame) bot = script(game,t).actor==='CASE'?'CASE':'TARS'
   const tab = (id,description) => `<button type="button" data-action="${id}" aria-pressed="${bot===id}" class="operator ${id}">
     ${portrait(id)}<span>${id}<small>${description}</small></span></button>`
   modal('chat',t('船员通讯','Crew radio'),`
-    <div class="tabs">${tab('TASK',t('导航机器人','Navigation'))}${tab('CASE',t('通信机器人','Signals'))}</div>
+    <div class="tabs">${tab('TARS',t('技术与导航','Navigation'))}${tab('CASE',t('驾驶与救援','Flight & rescue'))}</div>
     <section aria-label="${t('对话记录','Radio log')}" class="radio-log" role="log"></section>
     ${composer('chat')}`)
   fillLog()
 }
 function fillLog(outgoing) {
   const log = panel.querySelector('.radio-log')
-  const intro = bot==='TASK'?t('导航系统就绪，指挥官。需要任务简报，还是聊聊时间膨胀？','Navigation online. Mission briefing, Commander? Or shall we talk about time dilation?') :
-    t('指挥官，我是 CASE。频道很安静，想说什么都可以。我在听。','CASE here, Commander. It’s quiet on this channel. What’s on your mind?')
+  const intro = bot==='TARS'?t('库珀，TARS 在听。你想先检查任务，还是先检查我的幽默值？','TARS here, Cooper. Want a mission briefing or a check on my humor setting?') :
+    t('我是 CASE。飞行、对接、搜救。库珀，你需要我做什么？','CASE here. Flight, docking and rescue. What do you need, Cooper?')
   const lines = [{role:'model',text:intro},...game.log[bot]]
   if (outgoing) lines.push({role:'user',text:outgoing})
   log.innerHTML=lines.map(({role,text,live},i)=>{
@@ -521,7 +553,7 @@ async function transmit(form) {
   finishText()
   const {mode,key} = form.dataset
   const chat = mode==='chat'
-  const robot=chat?bot:mode==='letter'?'CASE':'TASK'
+  const robot=chat?bot:mode==='letter'?'CASE':'TARS'
   const controller = new AbortController()
   pending = controller
   const log = game.log[robot]
@@ -563,8 +595,8 @@ async function transmit(form) {
   if (chat) {
     if (!reply) answer.text=localAnswer(game,robot,message,t)
   } else {
-    game[mode]=message
-    game.answers[robot]=answer
+    game.messages[mode]=message
+    game.answers[mode]=answer
     if (!reply) answer.text=script({...game,step:game.step+1},t).line
   }
   log.push({role:'user',text:message},answer)
@@ -596,4 +628,3 @@ document.addEventListener('visibilitychange',()=>{
 })
 
 init()
-

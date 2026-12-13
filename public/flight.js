@@ -1,4 +1,4 @@
-// Tidewalker, rendered at a fixed low resolution so the sprites stay crisp at any scale.
+// Ranger, rendered at a fixed low resolution so the sprites stay crisp at any scale.
 const W = 480, H = 270;
 const { sin, cos, sqrt, hypot, exp, abs, round, floor, PI, min, max } = Math;
 const clamp = (v, lo, hi) => max(lo, min(hi, v));

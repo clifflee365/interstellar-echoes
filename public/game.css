@@ -159,9 +159,9 @@ output{color:var(--gold);text-align:right;min-width:52px}
 .story-row{display:flex;align-items:flex-start;gap:clamp(20px,2.3vw,36px);flex:1}
 .portrait{display:grid;place-items:center;width:clamp(88px,8.6vw,118px);aspect-ratio:1;flex-shrink:0;border:2px solid #526793;background:linear-gradient(transparent 95%,#5a729833 95%) 0 0/100% 5px,#0a132b;box-shadow:inset 0 0 0 3px #1b2b4b}
 .portrait svg{width:92%;height:92%}
-.portrait.mira{color:#ffcb80}
-.portrait.mira svg{width:48%;height:48%}
-.TASK,.entry.TASK small{color:var(--gold)}
+.portrait.person{color:#ffcb80}
+.portrait.person svg{width:48%;height:48%}
+.TARS,.entry.TARS small{color:var(--gold)}
 .CASE,.entry.CASE small{color:var(--ice)}
 .story-copy{flex:1;min-width:0}
 .speaker{line-height:1.25;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
@@ -290,5 +290,65 @@ dialog[data-panel=chat]{width:min(610px,91vw)}
   .operator .portrait{width:38px}
   .tabs{margin:8px 0}
   .operator{padding:4px 10px;font-size:17px}
+}
+
+
+/* Bookcase and watch controls */
+.portrait.person svg{width:96%;height:96%}
+.cipher{width:min(620px,90vw)}
+.sequence{display:flex;align-items:center;justify-content:space-evenly;gap:4px;background:#060e23;border:1px solid #304573;margin:20px 0;padding:12px}
+.bit{display:grid;justify-items:center;align-items:center;height:94px;grid-template-rows:1fr 28px;flex:1;color:var(--dim);border-bottom:2px solid #354469}
+.bit i{display:block;background:currentColor}
+.bit b{font-weight:400;font-size:23px;line-height:1}
+.dust .short{width:3px;height:46px}
+.dust .long{width:14px;height:46px}
+.bit.correct{color:var(--ice)}
+.bit.current{border-color:var(--gold);color:var(--gold);background:#ffbe710e}
+.watch .bit{height:72px}
+.watch .bit:nth-child(6){margin-left:4%}
+.watch .short{width:6px;height:6px}
+.watch .long{width:75%;height:6px}
+.cipher .actions:first-of-type .btn{flex:1}
+.cipher .sequence+.actions .btn{flex:1}
+.actions .btn{white-space:normal;line-height:1.2}
+[data-view=play] #sky[data-scene=room]{background-position:46% 40%}
+[data-view=play] #sky[data-scene=station]{background-position:36% 30%}
+[data-view=play] #sky[data-scene=edmunds]{background-position:26% 25%}
+@media(max-aspect-ratio:1/1){
+  [data-view=play] #sky[data-scene=room]{background-position:34% top}
+  [data-view=play] #sky[data-scene=time],[data-view=play] #sky[data-scene=station],[data-view=play] #sky[data-scene=edmunds]{background-position:23% top}
+  [data-view=play] #sky[data-scene=mann]{background-position:36% top}
+}
+@media(max-width:480px){
+  .sequence{padding:8px 5px}
+  .chapter{font-size:15px;letter-spacing:0}
+  .chapter strong{font-size:20px}
+  .chapter small{font-size:12px}
+  .operator small{font-size:13px}
+  .actions .btn{max-width:100%}
+  .cipher h2{font-size:17px}
+  .cipher .actions{gap:6px}
+  .cipher #hint{font-size:14px}
+  .cipher .btn{padding-inline:7px;font-size:16px}
+  .cipher p{font-size:16px}
+}
+@media(max-height:510px){
+  .cipher .sequence{margin:5px 0;padding:4px}
+  .bit,.watch .bit{height:58px}
+  .dust i{height:26px}
+  .cipher .actions{margin-top:6px}
+}
+
+
+.cipher-info{display:flex;align-items:center;gap:20px}
+.watch-face{width:106px;flex-shrink:0}
+#second-hand{transform-origin:32px 32px;transition:transform .25s steps(3)}
+@media(max-width:600px),(max-height:550px){
+  .cipher-info{gap:12px}
+  .watch-face{width:68px}
+}
+@media(max-height:440px){
+  .watch-face{width:42px}
+  .cipher-info p{font-size:14px}
 }
 
