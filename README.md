@@ -1,24 +1,127 @@
-# 星际回响 · Interstellar Echoes
+# Interstellar Echoes
 
-中英双语像素叙事游戏。你是库珀。女儿墨菲指着地板上的一排尘埃，说房间里的幽灵又来了。试着从她记录的行列线索中还原尘埃的图案，找到藏在山里的 NASA 基地。
+**English** · [简体中文](README.zh-CN.md)　 | 　[▶ Play in your browser](https://interstellar-echoes.ai72labs.com) · [How to play](#how-to-play) · [Crew orders](#tars-and-case) · [Run locally](#run-locally)
 
-本版依据项目提供的《星际穿越》英文剧本 `public/file/Interstallar.pdf` 改编。14 章共 149 个剧情和互动节点，沿用电影结局。中英文对白经过精简和改写。尘埃、信号和手表关卡里的数字与脉冲是为游戏设计的短样本。剧本只供改编参考，运行时无需 PDF，游戏服务器也不提供该文件。
+Murph thinks a ghost is leaving messages in her room. You’re Cooper, her father. Start with the dust on her bedroom floor. By the time you reach the other side of the wormhole, a single hour can cost you seven years at home.
 
-## 本地启动
+[![Interstellar Echoes title screen with a black hole above a lone astronaut](docs/images/title-en.jpg)](https://interstellar-echoes.ai72labs.com)
 
-使用 Node.js 24.2 或更新版本。项目只用 Node 内置模块和浏览器 API，无需安装依赖。
+A bilingual pixel-art adventure based on *Interstellar*. Version 3.0 spans **14 chapters, 9 mini-games and 7 crew orders**. Five dialogue choices shape the conversations along the way. The story follows the film’s ending.
+
+## How to play
+
+Open the [game](https://interstellar-echoes.ai72labs.com), use **中 / EN** in the top right to select English, then choose **New game**. You can finish the entire voyage with text and local crew dialogue. No microphone or personal API key is required.
+
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Navigate the menu | ↑ / ↓ and Enter, or click | Tap an option |
+| Read dialogue | Click the text to reveal the full line. Enter or Space advances. | Tap the line, then the advance button |
+| Fly | Arrow keys, WASD or drag | Hold and drag |
+| Run and jump | ← / → or A / D to move, Space to jump | Hold a direction with one thumb and tap Jump with the other |
+| Interact | Tap or hold K as prompted | Use the changing action button |
+| Dock | Hold Space or press the flight display, then release | Press and release on the display |
+| Adjust settings | Esc or the gear icon | Tap the gear icon |
+
+**Auto** advances at reading speed and waits for spoken dialogue to finish. It stops for choices, orders and mini-games. Open **Settings** to switch languages, enable **Instant text** or **Read dialogue aloud**, or turn on **Action assist** for more forgiving timing.
+
+### Chapters 01–04 · From the farm to orbit
+
+*Before the storm · In the dust · Stay · The last blue*
+
+Decide who handles the runaway drone, question Professor Brand about the two plans and choose what to tell Murph before launch. Aboard Endurance, set TARS’s sense of humor and share a sound from Earth with Romilly.
+
+| 02 · Murph’s notebook | 05 · Beyond Saturn |
+| --- | --- |
+| ![Partially filled five-by-five puzzle with one gold clue in each direction](docs/images/dust-en.jpg) | ![The ship approaches a cyan marker between asteroids](docs/images/flight-en.jpg) |
+
+**1. Decode the dust.** Solve a 4×4 grid for latitude and a 5×5 grid for longitude. Each clue describes consecutive filled squares. A row marked `2 2` in five spaces has only one arrangement, `■■×■■`. Use that row to work out the columns. Tap again to erase, or right-click to mark an empty square. On touch, use **Fill / Cross**. Check the gold clues, ask Murph for a hint if needed, then select **Verify**.
+
+### Chapters 05–08 · A race against Earth time
+
+*Beyond Saturn · Seven years an hour · Twenty-three years · Two farewells*
+
+**2. Fly through three cyan markers.** Keep to the left so you have time to see incoming rocks. If you miss one, a new marker appears. If you keep overshooting, ask CASE to slow the approach before launch.
+
+| 06 · Miller’s signal | 06 · Rescue on Miller’s planet |
+| --- | --- |
+| ![Cyan and orange waveforms above three tuning sliders](docs/images/signal-en.jpg) | ![CASE jumps over wreckage as the surge timer counts down](docs/images/rescue-en.jpg) |
+
+**3. Lock the signal.** Match the cyan trace to the orange one. First count peaks and adjust **Frequency**. Then match their height with **Amplitude**. Slide **Phase** until the peaks line up and press **Lock signal**.
+
+**4. Bring Brand back.** You control CASE. Run right and jump over debris and waves. Land near Brand and hold **K** or **Rescue** until she is free. Turn around and carry her all the way back to the Ranger on the left. The same 32-second countdown covers both legs.
+
+Back aboard, watch the recordings from home. The link only works one way. Type or dictate a reply for CASE to keep in the flight recorder. Your words return later. In chapter 08, hear Amelia’s case for Edmunds and decide how to respond.
+
+### Chapters 09–11 · Ice, spin and gravity
+
+*Frozen lies · Free fall · Fifty-one years*
+
+| 09 · Break free | 10 · Dock with Endurance |
+| --- | --- |
+| ![Red block cue during the encounter with Mann](docs/images/ice-en.jpg) | ![The lander spins up toward the green band around 68 RPM](docs/images/docking-en.jpg) |
+
+**5. Survive the ice.** Press a direction to start. When the red cue appears, tap **K** to block. Release it, wait for the opening, then tap **K** again to push. On touch, the button changes from **Guard** to **Push**. Three counters unlock a checkpoint. Jump right across the cracks and hold **K** or **Link** at the radio before your oxygen runs out.
+
+**6. Match the spin.** Hold to accelerate and release inside the green band around **68 RPM**. Each successive clamp spins up faster, so shorten your hold. CASE can widen the band or take the final clamp.
+
+| 11 · Gravity assist | 12 · Threads of time |
+| --- | --- |
+| ![A simulated trajectory passes above the green exit gate](docs/images/orbit-en.jpg) | ![Three colored threads connect moments to objects in Murph’s room](docs/images/threads-en.jpg) |
+
+**7. Plot two burns.** Clear the inner ring and pass through the green gate on the right. Lower speeds bend the path more. If the path passes above the gate as pictured, lower the elevation a little and try **Burn**. The second pass has stronger gravity and a new target.
+
+### Chapters 12–14 · Back in Murph’s room
+
+*Behind the shelves · The second hand · A new home*
+
+**8. Connect three moments.** Choose a moment on the left, then the object that could carry its message. Each move swaps two connections. Check both ends of the displaced thread before selecting **Apply gravity**.
+
+![A watch, pulse indicator and Morse chart for digits zero through nine](docs/images/watch-en.jpg)
+
+**9. Read the watch.** Listen to five pulses or watch the second hand. A small swing is a dot and a large swing is a dash. Find the matching digit on the chart and select **Transmit**. Use **Replay** as often as you like. Complete three groups to reach the final chapter.
+
+## TARS and CASE
+
+Open **Crew radio** to speak to either robot. Try asking “Why did I miss the gate?” during a gravity assist. The crew receives the current mission context. Opening the radio or settings pauses flight and docking.
+
+![CASE asks Cooper to choose a lifeline or full thrust](docs/images/crew-en.jpg)
+
+At each **mission order**, type a request, dictate it or pick a preset. For example, tell CASE “I’m worried I won’t get close enough to Brand.” Check the effect beneath the reply and use **Revise** to change it before moving on. Use the mission prompt to change equipment. Free chat is for advice and conversation.
+
+| Chapter | Crew member | Choose one effect |
+| --- | --- | --- |
+| 04 | TARS | 75% humor or brief reports |
+| 05 | CASE | 50% wider marker capture radius or 25% slower approach |
+| 06 | CASE | Tow Brand from 90 m away or wade 25% faster |
+| 09 | TARS | 12 extra seconds of oxygen or 40% higher jumps |
+| 10 | CASE | Double the RPM tolerance or auto-align the last clamp |
+| 11 | TARS | Preview the entire path or expand the exit radius by 60% |
+| 13 | TARS | Half-speed pulses or automatic repetition of each group |
+
+A **Gemini** label on a reply confirms a live response. **Local dialogue** uses scripted responses when no key is configured or the service is unavailable. Both modes support all seven orders. The server only accepts actions defined for the assigned robot in [crew.js](public/crew.js).
+
+### Sound, voice and saves
+
+- **Audio** — Click or tap the game to start the soundtrack. It loops across scenes and pauses when muted or in the background. Web Audio generates the radio, surf and flight effects.
+- **Voice** — With browser support and microphone permission, dictate a message, edit the transcript, then press Enter or **Send**. The browser may use an external speech service. The game server receives the submitted text only. Read-aloud uses device speech synthesis and starts off.
+- **Saves** — Progress, puzzle state, preferences and up to 40 messages per robot stay in this browser on this site. Reloading an action level starts it from the beginning. After a language change, the original replies remain in the radio log while story dialogue can use local dialogue in the selected language.
+- **Replay** — **Chapters** opens unlocked chapters. Replaying one replaces the current progress. **Restart** clears this voyage and its conversations. Version 3 uses `echo.film-v2` and preserves older saves for chapter unlocks.
+
+## Run locally
+
+Use Node.js **24.2 or newer**. The local server uses built-in modules, so you can start playing immediately after cloning.
 
 ```sh
+git clone https://github.com/clifflee365/interstellar-echoes.git
+cd interstellar-echoes
 npm start
 ```
 
-打开 [http://127.0.0.1:5173](http://127.0.0.1:5173)。服务只监听本机，游戏资源、字体和音效均可在本地运行。关闭终端或按 Ctrl+C 会停止服务。端口可通过 PORT 修改，改端口后需重启。
+Visit [127.0.0.1:5173](http://127.0.0.1:5173). The server listens on loopback. Restart it after changing `PORT`. Press Ctrl+C to stop.
 
-## 连接真实的 TARS 与 CASE
+### Optional Gemini setup
 
-1. 在 [Google AI Studio](https://aistudio.google.com/api-keys) 创建有权使用 [Gemini 4 Neon](https://aistudio.google.com/docs/models/gemini-4-neon) 的密钥。
-2. 编辑项目根目录的 `.env`。如果从其他机器复制项目后没有该文件，可以用 `cp -n .env.example .env` 新建。把密钥填在 `GEMINI_API_KEY=` 后面。不要放到 public 目录里。
-3. 保存并刷新游戏，打开「船员通讯」发送一句话。回复旁的 **Gemini** 表示模型实际回复。设置界面出现模型名只表示已配置。
+Create a key in [Google AI Studio](https://aistudio.google.com/api-keys) with access to [Gemini 4 Neon](https://aistudio.google.com/docs/models/gemini-4-neon). Run `cp -n .env.example .env` in the repository root. Fill in the key in that private file and keep it outside `public/` and Git.
 
 ```dotenv
 GEMINI_API_KEY=
@@ -26,67 +129,31 @@ GEMINI_MODEL=gemini-4-neon
 PORT=5173
 ```
 
-系统环境变量优先于文件。真实模型请求可能产生费用。没有密钥、网络故障、模型拒绝或请求超时时，游戏会明确标记「本地对白」。本地对白依据关键词和任务阶段回复，能完成全部剧情。
+Environment variables take precedence. Refresh the page and send a radio message. The model name in Settings indicates configuration. Look for **Gemini** on the reply to verify the connection.
 
-服务端调用 [Gemini Interactions API](https://aistudio.google.com/api-reference/interactions-api/create-interaction)，使用 `store: false`。手动对话发送当前文字、同一机器人最近 12 条消息和当前剧情信息，包括决策与关卡状态。本地服务限制并发 2 次，每分钟最多发起 30 次请求。
+- **Requests and cost** — Live requests may incur charges. With **Crew performance reports** enabled by default, a single playthrough can trigger seven automatic reports in addition to player messages, orders and revisions. Disable reports at the first TARS order or in Settings.
+- **Data** — Manual requests include your text, up to 12 recent messages with that robot and game context such as choices and mission state. Automatic reports use the scripted scene, mission, selected plans and results, excluding free text and chat history. The server calls the [Interactions API](https://aistudio.google.com/api-reference/interactions-api/create-interaction) with `store: false`. The local server allows two concurrent requests and 30 per minute.
 
-七次任务指令都支持自由输入或点击快捷指令。你可以说「我怕布兰德离我太远，够不到她」。CASE 会依据你的意图选择救援索或水下推进器。模型只能返回预设清单中的行动，服务器会核对行动与船员，游戏负责应用参数。效果显示在对白下方，点击「改指令」可以重新安排。
+### Tests and Cloudflare deployment
 
-首次向 TARS 下令时可以关闭「主动分析」，也可随时在设置调整。开启后，船员会在七个关键任务结束时根据操作成绩主动回应。自动请求仅含关卡编号、当前预设场景对白、装备选择和该关成绩，不含自由输入与聊天历史。完整游玩默认最多触发 7 次主动请求，手动对话、重玩和修改指令会另计。
+Run `npm test` for story, server, audio and Worker tests. The tests simulate Gemini responses.
 
-## 十四章航程
-
-| 章节 | 玩家任务 |
-| --- | --- |
-| 01 风暴前夕 | 在农场与孩子们追逐无人机，决定由谁来驾驶。 |
-| 02 尘埃里的坐标 | 按每行每列的连续方格数量完成两张数织。点已涂方格可擦除，右键或切换模式可标记空格。 |
-| 03 留下来 | 向教授追问两个计划，决定如何向墨菲道别。 |
-| 04 最后的蓝色 | 设定 TARS 汇报风格，给罗米利留一段地球的声音。 |
-| 05 土星之外 | 在接收范围和减速之间选一项辅助。用方向键、WASD 或按住拖动穿过三枚青色航标。 |
-| 06 一小时，七年 | 匹配波形的频率、振幅与相位。操控 CASE，跳过残骸与浪头，长按救援后原路返回。 |
-| 07 二十三年 | 听完家里的录像，把给墨菲的话交给 CASE 保存在飞行记录里。 |
-| 08 两封遗书 | 在地球和永恒号之间切换视角，听布兰德解释她想去另一颗星球的原因。 |
-| 09 冰封的谎言 | 让 TARS 改装装备。红色提示时按 K 格挡，在反击提示出现时再按一次。摆脱曼恩后跳过冰缝，在通讯器旁长按 K。 |
-| 10 失控的永恒号 | 按住空格或画面加速，指针进入绿色区域时松开。三组卡爪的转速上升越来越快。 |
-| 11 五十一年 | 调整速度与仰角，利用引力完成两次变轨，穿过绿色出口。 |
-| 12 书架背后 | 把三个时刻与能改变它们的物体连起来。 |
-| 13 秒针 | 观察秒针摆幅或听脉冲长短，对照电码表，辨出三组数字。 |
-| 14 新的家园 | 在库珀空间站与墨菲重逢，听到自己当初留下的那句话。 |
-
-## 操作与声音
-
-「连播」按对白长度推进，朗读开启时会等语音结束。选择、下令和小游戏需要玩家亲自参与。横版关卡使用 A/D 或方向键移动、空格跳跃、K 执行动作，也支持触屏双指操作。
-
-主菜单可以点击，也可以用上下方向键选择、Enter 确认。右上角可以切换语言、静音和全屏。游戏中点击对白可显示全文，按 Enter 或空格推进。按 Esc 打开设置，可更换语言、开启动作关卡辅助或调整音量。
-
-打开「船员通讯」就能与 TARS 和 CASE 分别交谈，遇到困难可以直接问「下一步怎么做」。飞行和对接时打开通讯或设置会暂停。语音转写后可以编辑，点击发送或按 Enter 确认。所有剧情指令和留言都可以用文字完成。
-
-背景音乐使用项目提供的 `public/audio/xingji-music.m4a`。如果浏览器限制自动播放，点击游戏即可开始播放。整段音乐循环，切换场景保持播放进度。静音或切换到后台时暂停。按键、通讯、海浪和飞行音效由 Web Audio 生成。
-
-语音输入使用浏览器的 SpeechRecognition，需要浏览器支持与麦克风授权。浏览器可能借助外部服务识别音频。游戏服务器只接收确认发送的文字，不接收麦克风录音。设置中的朗读使用设备的语音合成服务，默认关闭。
-
-## 存档
-
-同一浏览器、同一网址下自动保存当前场景、谜题进度、设置与每台机器人最近 40 条航程对话。离开动作关卡后从该关起点恢复。玩家文字与历史对话保留原语言。更换界面语言后，已生成的剧情回复会显示对应语言的本地版本，原回复仍可在通讯记录里查看。
-
-新版将进度保存在 `echo.film-v2`，保留旧存档并按以前的进度解锁章节。选择「重新开始」会覆盖本版进度和船员对话。
-
-## 测试与资源
-
-`npm test` 运行服务端、音频传输和剧情测试。模型响应使用模拟数据，测试不会调用真实 Gemini。美术说明、原图路径、字体许可与生成提示词见 [场景美术](docs/art.md)。
-
-## Cloudflare 生产环境
-
-[线上游戏](https://interstellar-echoes.ai72labs.com) 使用 Worker `interstellar-echoes` 与静态资源。`cloudflare.config.ts` 指定自定义域名、模型和限流配置。`vite.config.js` 只复制游戏运行所需的文件。剧本 PDF、本地配置和源码压缩包不随静态资源上线。
-
-使用 Node.js 24 的最新维护版本和 npm。在仓库根目录执行 `npm ci` 后，用 `npx cf auth whoami` 核对目标账户，必要时运行 `npx cf auth login`。
+The [live game](https://interstellar-echoes.ai72labs.com) uses a Cloudflare Worker with static assets. For your own deployment, change the Worker name and domains in [cloudflare.config.ts](cloudflare.config.ts) to match your account. Use a current Node.js 24 maintenance release and npm. Run `npx cf auth login` if needed.
 
 ```sh
+npm ci
+npx cf auth whoami
 npm test
 npm run build
 npm run deploy -- --prebuilt --dry-run
 ```
 
-首次部署或更换密钥时，确认本地 `.env` 或环境变量中已设置 `GEMINI_API_KEY`，执行 `npm run deploy:with-key -- --prebuilt`。脚本仅将该字段写入临时文件，作为 Worker Secret 上传，退出时清理临时文件。后续常规发布使用 `npm run deploy`，沿用云端密钥。不要将整份本地配置上传。
+For the first live deployment or key rotation, set `GEMINI_API_KEY` locally and run `npm run deploy:with-key -- --prebuilt`. The script uploads just that secret and cleans up the temporary file. Subsequent releases can use `npm run deploy` with the existing Worker secret.
 
-线上 `/api/chat` 要求来自游戏页面的同源 JSON 请求。每个 Cloudflare 边缘节点分别限制每个来源 IP 每分钟 10 次、整个游戏每分钟 30 次。此限制不能保证全局费用上限。超限或服务不可用时仍可使用本地对白。
+Production `/api/chat` accepts same-origin JSON requests. Each Cloudflare location limits traffic to 10 requests per IP and 30 overall per minute. A global spending cap needs separate controls.
+
+## Credits and assets
+
+This unofficial fan game adapts the supplied screenplay `public/file/Interstallar.pdf` into 149 story and interaction nodes. Dialogue was rewritten for play. Puzzle values are game-specific. The game plays `public/audio/xingji-music.m4a`. The local game server excludes the screenplay, and the [deployment build](vite.config.js) omits the PDF, local configuration and source archives. Check rights before redistributing third-party material.
+
+[Scene art and generation notes](docs/art.md) · [Fusion Pixel font license](public/fonts/OFL.txt)
