@@ -295,21 +295,6 @@ dialog[data-panel=chat]{width:min(610px,91vw)}
 
 /* Bookcase and watch controls */
 .portrait.person svg{width:96%;height:96%}
-.cipher{width:min(620px,90vw)}
-.sequence{display:flex;align-items:center;justify-content:space-evenly;gap:4px;background:#060e23;border:1px solid #304573;margin:20px 0;padding:12px}
-.bit{display:grid;justify-items:center;align-items:center;height:94px;grid-template-rows:1fr 28px;flex:1;color:var(--dim);border-bottom:2px solid #354469}
-.bit i{display:block;background:currentColor}
-.bit b{font-weight:400;font-size:23px;line-height:1}
-.dust .short{width:3px;height:46px}
-.dust .long{width:14px;height:46px}
-.bit.correct{color:var(--ice)}
-.bit.current{border-color:var(--gold);color:var(--gold);background:#ffbe710e}
-.watch .bit{height:72px}
-.watch .bit:nth-child(6){margin-left:4%}
-.watch .short{width:6px;height:6px}
-.watch .long{width:75%;height:6px}
-.cipher .actions:first-of-type .btn{flex:1}
-.cipher .sequence+.actions .btn{flex:1}
 .actions .btn{white-space:normal;line-height:1.2}
 [data-view=play] #sky[data-scene=room]{background-position:46% 40%}
 [data-view=play] #sky[data-scene=station]{background-position:36% 30%}
@@ -320,27 +305,13 @@ dialog[data-panel=chat]{width:min(610px,91vw)}
   [data-view=play] #sky[data-scene=mann]{background-position:36% top}
 }
 @media(max-width:480px){
-  .sequence{padding:8px 5px}
   .chapter{font-size:15px;letter-spacing:0}
   .chapter strong{font-size:20px}
   .chapter small{font-size:12px}
   .operator small{font-size:13px}
   .actions .btn{max-width:100%}
-  .cipher h2{font-size:17px}
-  .cipher .actions{gap:6px}
-  .cipher #hint{font-size:14px}
-  .cipher .btn{padding-inline:7px;font-size:16px}
-  .cipher p{font-size:16px}
 }
-@media(max-height:510px){
-  .cipher .sequence{margin:5px 0;padding:4px}
-  .bit,.watch .bit{height:58px}
-  .dust i{height:26px}
-  .cipher .actions{margin-top:6px}
-}
-
-
-.cipher-info{display:flex;align-items:center;gap:20px}
+.fade-sky{position:absolute;inset:0;pointer-events:none;z-index:-1;background-repeat:no-repeat}
 .watch-face{width:106px;flex-shrink:0}
 #second-hand{transform-origin:32px 32px;transition:transform .25s steps(3)}
 @media(max-width:600px),(max-height:550px){
@@ -352,3 +323,101 @@ dialog[data-panel=chat]{width:min(610px,91vw)}
   .cipher-info p{font-size:14px}
 }
 
+
+/* Chapter archive, crew orders and cinematic playback */
+.auto{margin-right:auto;color:#b6ccef;gap:8px;font-size:16px;min-height:36px;padding-inline:4px}
+.auto .icon{width:13px}
+.auto:hover,.auto[aria-pressed=true]{color:var(--gold)}
+.archive-note,.tally,.installed{font-size:16px;color:var(--dim)}
+.archive{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.archive button{padding:12px 8px;background:#142543;text-align:left;font-size:17px;justify-content:flex-start;border:1px solid #405783;gap:8px}
+.archive button span{color:var(--gold)}
+.archive button:hover{border-color:var(--gold)}
+.archive button:disabled{opacity:.45}
+.installed{color:#9df4bb;display:flex;gap:8px;align-items:center;margin-top:8px}
+.orders{display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.orders .btn,.choices .btn{font-size:18px;padding-inline:12px;flex:1;white-space:normal}
+[data-action=askHint]{font-size:16px;margin-top:8px;min-height:34px;padding:6px 12px}
+#stage[data-kind=dust],#stage[data-kind=watch],#stage[data-kind=threads],#stage[data-kind=gravity]{justify-content:center;padding:70px 0 0}
+.puzzle{width:min(640px,93vw);max-height:calc(100dvh - 96px);padding:clamp(18px,2vw,28px)}
+.puzzle .actions{margin-top:6px;gap:10px}
+.puzzle #hint{color:var(--ice);font-size:16px;display:block;min-height:24px;line-height:1.4}
+.puzzle [data-action=mark]{margin-right:auto}
+.paper{--cell:clamp(33px,min(6.5vh,11vw),52px);width:max-content;display:grid;grid-template-columns:1.22fr repeat(var(--n),var(--cell));grid-template-rows:1.32fr repeat(var(--n),var(--cell));margin:10px auto;gap:3px}
+.compass,.clue{color:var(--gold);display:grid;place-items:center;font-size:21px;line-height:1;min-width:var(--cell);min-height:var(--cell);background:#192742}
+.compass{background:transparent;color:#778bb2}
+.clue.col{white-space:pre-line;word-spacing:70px;text-align:center;overflow:hidden}
+.clue.met{color:#89ebb9;background:#133735}
+.soil{border:1px solid #47587d;background:#0a1225;color:#a3b5d3;font-size:24px;touch-action:manipulation}
+.soil[data-mark="1"]{background:#f0b671;box-shadow:inset -4px -5px #b67847,inset 3px 4px #ffe39c;border-color:#ffd890}
+.soil:hover{border-color:#fff}
+.marking{color:var(--ice);--stroke:var(--ice)}
+.loom{display:grid;grid-template-columns:1fr 25% 1fr;align-items:stretch;margin:24px auto}
+.loom>div{display:grid;grid-template-rows:repeat(3,1fr)}
+.loom .btn{min-height:60px;padding:10px;flex-direction:column;margin-block:5px;font-size:18px;line-height:1.2;white-space:normal}
+.loom svg{width:100%;height:100%}
+.loom small,.morse-pad small{margin:0;font-size:15px;color:inherit}
+.pulse-row{display:flex;justify-content:center;align-items:center;gap:25px;margin:20px auto}
+.pulse-screen{border:1px solid #324e70;background:#081328;padding:12px;min-width:160px;text-align:center;font-size:16px;color:var(--ice)}
+.meter{height:10px;margin:6px auto 12px;background:#203555;width:110px}
+.meter.dot{box-shadow:inset 22px 0 var(--gold)}
+.meter.dash{background:var(--gold)}
+.morse-pad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.morse-pad .btn{min-width:0;display:grid;padding:7px 2px;font-size:22px;gap:0}
+.morse-pad small{font-size:17px;letter-spacing:2px;color:var(--gold);white-space:nowrap}
+.navplot canvas{display:block;margin:10px auto;width:min(100%,55vh);image-rendering:pixelated;border:2px solid #3c567d}
+.navplot .actions{align-items:center}
+.navplot .actions #hint{flex:1}
+.navplot input{max-width:64%}
+.navplot output{min-width:2em}
+.surface #flightCanvas{width:min(95vw,108dvh,1280px);cursor:auto}
+.pad{display:flex;justify-content:center;gap:12px;margin:18px auto 0;max-width:780px}
+.pad button{flex:1;touch-action:none;user-select:none;-webkit-touch-callout:none;padding-inline:12px}
+.pad button:nth-child(2){margin-right:10%}
+.pad .ready,.pad .down{--stroke:var(--gold);color:var(--gold);filter:brightness(1.4)}
+@media(max-width:650px){
+ .puzzle .btn{font-size:16px;min-height:40px;padding:10px}
+ .puzzle .actions{gap:6px}
+ .paper{gap:2px}
+ .clue{font-size:17px}
+ .morse-pad{gap:4px}
+ .morse-pad .btn{padding:8px 1px}
+ .morse-pad small{font-size:14px;letter-spacing:1px}
+ .orders{gap:7px}
+ .orders .btn,.choices .btn{min-width:0;padding:10px;font-size:16px;line-height:1.25}
+ #stage[data-kind] .dialogue{max-height:calc(100dvh - 105px)}
+ .dialogue #line{min-height:3em}
+ .pad{gap:6px;width:94vw}
+ .pad .btn{font-size:17px;margin:0;padding:12px 4px;min-height:50px}
+ .pad button:nth-child(2){margin-right:5%}
+ .surface p{font-size:15px}
+ .archive button{font-size:15px}
+ .loom{grid-template-columns:1fr 18% 1fr}
+ .loom small{font-size:13px}
+ .loom .btn{padding:8px 4px;min-height:56px;font-size:15px}
+ .puzzle #hint{font-size:14px}
+ .puzzle .actions .btn{padding:10px 8px}
+}
+@media(max-height:550px){
+ .surface #flightCanvas{width:min(84vw,calc((100dvh - 175px) * 1.7778))}
+ .pad{margin-top:6px;width:72%}
+ .pad .btn{font-size:15px;min-height:36px;padding:8px}
+ .paper{--cell:30px}
+ .clue{font-size:14px}
+ .orders{margin-bottom:5px}
+ .orders .btn{font-size:15px;padding:7px}
+}
+
+.pad .btn,.puzzle .btn{min-width:0}
+.pad .btn{flex:1;letter-spacing:0}
+.clue.col{word-spacing:normal;white-space:pre-line}
+.morse-pad small{font-family:ui-monospace,monospace;font-size:16px;letter-spacing:1px;line-height:1}
+.brief{font-size:16px;line-height:1.35;color:#99d9ff;letter-spacing:.02em;margin:8px 0 0}
+.brief-opt{display:flex;gap:10px;font-size:15px;color:#cbd5ed;margin-top:12px;align-items:center}
+.brief-opt input{flex-shrink:0}
+@media(max-width:600px){.morse-pad small{font-size:13px;letter-spacing:0}.puzzle .actions{flex-wrap:nowrap}.puzzle .actions .btn{letter-spacing:0;padding-inline:6px}.navplot .actions .btn{min-width:70px}.brief{font-size:14px}.archive button{word-break:break-word}}
+@media(pointer:coarse){.pad .btn{min-height:48px}}
+.morse-pad small{display:flex;gap:3px;height:14px;align-items:center;justify-content:center}
+.morse-pad small i{display:block;height:4px;width:4px;background:var(--gold)}
+.morse-pad small i.dash{width:11px}
+@media(max-width:580px){.morse-pad small{gap:2px}.morse-pad small i{width:3px;height:3px}.morse-pad small i.dash{width:6px}}

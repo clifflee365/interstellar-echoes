@@ -1,6 +1,10 @@
 import { icon, portrait, wordmark, stars, watchFace } from './art.js'
 import { audio } from './audio.js'
-import { script, chapter, freshGame, context, localAnswer, lastStep, signals } from './story.js'
+import { script, chapter, freshGame, context, localAnswer, lastStep, starts, chapters } from './story.js'
+import { startSurface } from './surface.js'
+import { puzzle } from './puzzles.js'
+import { gravity } from './gravity.js'
+import { operations, localPlan, planFor } from './crew.js'
 import { startDock } from './dock.js'
 import { startFlight } from './flight.js'
 
@@ -8,9 +12,17 @@ const $ = selector => document.querySelector(selector)
 const stage = $('#stage'), hud = $('#hud'), world = $('#world'), panel = $('#panel'), sky = $('#sky')
 const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
 const read = key => { try { return JSON.parse(localStorage.getItem('echo.'+key)) } catch { return null } }
-let prefs = {lang:'zh',volume:.45,muted:false,voice:false,assist:false,fast:false,...read('settings')}
+let prefs = {lang:'zh',volume:.45,muted:false,voice:false,assist:false,fast:false,auto:false,reports:true,...read('settings')}
 const t = (zh,en) => prefs.lang === 'en' ? en : zh
-let saved = read('film-v1')
+let radioTask,autoTimer,locks=read('chapters') || 1
+// Older checkpoints use different scene numbers. Unlock a corresponding chapter
+// without converting an old puzzle or taking the player past new material.
+const previous=read('film-v1')
+if(Number.isInteger(previous?.step)){
+  const reached=[0,1,4,8,10,13,17,22,23,26,28,31,34,38].filter(n=>n<=previous.step).length
+  locks=Math.max(locks,reached)
+}
+let saved = read('film-v2')
 if (!Number.isInteger(saved?.step) || saved.step < 0 || saved.step > lastStep) saved = null
 let game = saved || freshGame(), inGame = false, hasSave = !!saved
 let overlay, stopFlight, selection = 0, typing, toastTimer, bot = 'TARS', pending, recognition
@@ -21,7 +33,7 @@ const write = (key,data) => {
   try { localStorage.setItem('echo.'+key,JSON.stringify(data)) }
   catch { toast(t('无法写入存档，本次进度只在此页有效。','Storage unavailable. Progress lasts for this tab only.')) }
 }
-const save = () => { hasSave = true; write('film-v1',game) }
+const save = () => { hasSave = true; write('film-v2',game) }
 const updatePrefs = () => { write('settings',prefs); audio.setVolume(muted()?0:prefs.volume) }
 function toast(message) {
   const notice = $('#notice')
@@ -55,6 +67,7 @@ function titleScreen() {
   const resume = hasSave && !game.completed
   const entries = [
     ['start',resume?'resume':'play',resume?t('继续航程','Continue'):t('开始游戏','New game')],
+    ...(hasSave||locks>1?[['map','mail',t('航程档案','Chapters')]]:[]),
     ['chat','chat',t('船员通讯','Crew radio')],
     ['settings','gear',t('游戏设置','Settings')]
   ]
@@ -70,7 +83,7 @@ function titleScreen() {
     <footer class="title-foot">
       <div class="key-group"><kbd>↑</kbd><kbd>↓</kbd>${t('选择','Select')}</div>
       <div class="key-group"><kbd>Enter</kbd>${t('确认','Confirm')}</div>
-      <div class="version">${icon('bars')}V2.0.0</div>
+      <div class="version">${icon('bars')}V3.0.0</div>
     </footer>`
   stage.querySelectorAll('.menu-item').forEach((b,i) => {
     b.addEventListener('pointerenter',()=>select(i))
@@ -80,6 +93,9 @@ function titleScreen() {
 }
 
 function render(animate = true) {
+  radioTask?.abort()
+  radioTask=null
+  clearTimeout(autoTimer)
   finishText()
   stopFlight?.()
   stopFlight = null
@@ -87,8 +103,23 @@ function render(animate = true) {
   document.documentElement.lang = t('zh-Hans','en')
   document.title = t('星际回响 · Interstellar Echoes','Interstellar Echoes')
   world.dataset.view = inGame ? 'play' : 'title'
-  $('#starlight').hidden = inGame || matchMedia('(prefers-reduced-motion:reduce)').matches
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches
+  const layer=$('#starlight')
+  layer.hidden=reduce||(inGame && ['flight','rescue','ice','dock','gravity'].includes(script(game,t).kind))
   const bg = inGame ? script(game,t).sky : 'vista'
+  layer.dataset.scene=inGame?bg:'title'
+  document.querySelectorAll('.fade-sky').forEach(el=>el.remove())
+  if(!reduce && inGame && sky.dataset.scene && sky.dataset.scene!==bg && !$('#flight') &&
+     !['flight','dock','ice','rescue'].includes(script(game,t).kind)){
+    const previousSky=sky.cloneNode(false)
+    previousSky.removeAttribute('id')
+    previousSky.className='fade-sky'
+    previousSky.style.backgroundPosition=getComputedStyle(sky).backgroundPosition
+    previousSky.style.backgroundSize=getComputedStyle(sky).backgroundSize
+    sky.after(previousSky)
+    const motion=previousSky.animate([{opacity:.94},{opacity:0}],{duration:520,easing:'ease-out'})
+    motion.onfinish=()=>previousSky.remove()
+  }
   sky.style.backgroundImage = 'url(art/'+bg+'.png)'
   sky.dataset.scene = bg
   topBar()
@@ -102,6 +133,8 @@ function go(step) {
   stopMic()
   inGame = true
   game.step = step
+  const part=script(game,t).part
+  if(part>locks){locks=part;write('chapters',locks)}
   if (step === lastStep) game.completed = true
   save()
   render()
@@ -133,6 +166,25 @@ function act(action) {
       break
     case 'chat': openChat(); break
     case 'settings': settings(); break
+    case 'map': archive(); break
+    case 'revise': go(game.step-1); break
+    case 'answer0': case 'answer1': {
+      const {choice}=script(game,t)
+      game.decisions[choice]=Number(action.at(-1));go(game.step+1);break
+    }
+    case 'askHint': {
+      const el=panel.querySelector('input')
+      el.value=t('根据现在的情况，我下一步该怎么做？','Given the current situation, what should I do next?')
+      el.focus();break
+    }
+    case 'pick0': case 'pick1': {
+      const form=stage.querySelector('form')
+      const preset=operations[form.dataset.mode][Number(action.at(-1))+1]
+      stopMic();form.elements.text.value=t(preset[1],preset[2]);form.requestSubmit();break
+    }
+    case 'auto':
+      prefs.auto=!prefs.auto;updatePrefs()
+      syncAuto();break
     case 'close': closePanel(); break
     case 'home':
       if (pending) break
@@ -151,7 +203,7 @@ function changeLanguage() {
   prefs.lang = t('en','zh')
   stopMic()
   updatePrefs()
-  if (stopFlight) {
+  if (stopFlight && $('#flight')) {
     document.documentElement.lang = t('zh-Hans','en')
     topBar()
     flightLabels()
@@ -168,7 +220,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
   audio.unlock()
-  if (panel.open) return
+  if (panel.open || pending) return
   if (e.key === 'Escape' && inGame) { settings(); return }
   if (e.target.matches('textarea,input,select')) return
   if (!inGame) {
@@ -217,22 +269,118 @@ function speak(line,who) {
   u.rate = who === 'TARS' ? 1.06 : .96
   window.speechSynthesis.speak(u)
 }
+function archive(){
+  modal('map',t('航程档案','Chapters'),'<p class="archive-note">'+t('从已解锁章节重玩会替换当前进度。','Replaying a chapter replaces current progress.')+'</p><div class="archive">'+
+    chapters.map(([zh,en],i)=>'<button type="button" '+(i>=locks?'disabled':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+t(zh,en)+'</button>').join('')+'</div>')
+  panel.querySelectorAll('.archive button').forEach((el,i)=>el.onclick=()=>{
+    if(i>=locks)return
+    modal('confirm',t('从这里启航？','Restart here?'),'<p>'+t(...chapters[i])+'</p><div class="actions">'+button('map',t('返回','Back'))+button('jump',t('确认重玩','Replay'),true)+'</div>')
+    panel.querySelector('[data-action=jump]').onclick=()=>{
+      const remembered=game
+      game=freshGame()
+      if(i>6&&!hasSave&&typeof previous?.messages?.letter==='string')game.messages.letter=previous.messages.letter.slice(0,180)
+      for(let j=0;j<starts[i];j++){
+        const s=script({...remembered,step:j},t)
+        if(s.choice)game.decisions[s.choice]=remembered.decisions[s.choice]??0
+        if(s.input && remembered.messages[s.input]){
+          game.messages[s.input]=remembered.messages[s.input]
+          if(remembered.plans[s.input])game.plans[s.input]=remembered.plans[s.input]
+        }
+      }
+      for(const key of Object.keys(drafts))delete drafts[key]
+      go(starts[i])
+    }
+  })
+}
+function syncAuto() {
+  clearTimeout(autoTimer)
+  const el=$('[data-action=auto]')
+  if(!el || !inGame)return
+  el.innerHTML=icon(prefs.auto?'pause':'play')+t(prefs.auto?'暂停连播':'连播',prefs.auto?'Pause':'Auto')
+  el.setAttribute('aria-pressed',String(prefs.auto))
+  if(!prefs.auto||panel.open||document.hidden)return
+  const step=game.step
+  const len=script(game,t).line.length
+  function advance(){
+    if(step!==game.step||!inGame||!prefs.auto||document.hidden||panel.open||pending)return
+    if(radioTask||typing || (prefs.voice && window.speechSynthesis?.speaking))autoTimer=setTimeout(advance,450)
+    else go(step+1)
+  }
+  autoTimer=setTimeout(advance,Math.max(3300,1350+len*t(117,52)))
+}
+function readings(key){
+  const data=game[key]
+  if(key==='signal')return t('频率 · 振幅 · 相位　','Freq · Amp · Phase　')+game.tune.join(' / ')
+  if(key==='gravity')return t('点火次数　','Burns　')+game.orbit.shots
+  if(key==='watch')return t('校验失误　','Mismatches　')+game.watch.misses
+  if(!data)return ''
+  if(key==='flight')return data.seconds+' s　·　'+t('碰撞 ','Impacts ')+data.hits
+  if(key==='dock')return data.seconds+' s　·　'+t('锁定尝试 ','Clamp attempts ')+data.attempts
+  return t('剩余 ','Left ')+data.margin+' s　·　'+t('重试 ','Retries ')+data.retries
+}
+async function report(s) {
+  if(game.answers[s.answer]||!prefs.reports||!api.configured||game.reports[s.report])return false
+  const status=$('.brief small'),line=$('#line')
+  const controller=new AbortController()
+  radioTask=controller
+  game.reports[s.report]=true
+  save()
+  status.textContent=t(' · 正在分析…',' · Analyzing…')
+  const timer=setTimeout(()=>controller.abort(),9500)
+  try{
+    const r=await fetch('/api/chat',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      robot:s.actor,lang:prefs.lang,
+      message:'Give Cooper a short in-character radio report of the successful maneuver. React to one actual reading and its human consequence. No orders or spoilers.',
+      context:JSON.stringify({mission:s.report,scene:s.line,readings:readings(s.report),plans:game.plans})
+    })})
+    const data=await r.json()
+    if(!r.ok||!data.reply?.trim()||controller!==radioTask)return
+    const answer={role:'model',live:true,lang:prefs.lang,text:data.reply}
+    game.answers[s.answer]=answer
+    game.log[s.actor].push(answer)
+    game.log[s.actor]=game.log[s.actor].slice(-40)
+    save()
+    if(panel.open||document.hidden){status.textContent=t(" · 收录于船员通讯"," · Saved to radio");return}
+    finishText()
+    line.textContent=data.reply
+    line.setAttribute('aria-label',data.reply)
+    status.textContent=' · Gemini'
+    audio.play('message')
+    speak(data.reply,s.actor)
+  } catch {} finally {
+    clearTimeout(timer)
+    if(controller===radioTask){
+      radioTask=null
+      if(!game.answers[s.answer])status.textContent=t(' · 本地对白',' · Local script')
+      syncAuto()
+    }
+  }
+}
 function showScene(animate) {
   const s = script(game,t)
   stage.dataset.kind = s.kind || 'story'
   audio.setScene(s.sky)
-  if (['flight','dock'].includes(s.kind)) return fly(s.kind)
-  if (['dust','watch'].includes(s.kind)) return codePanel(s.kind)
+  if (['flight','dock','ice','rescue'].includes(s.kind)) return fly(s.kind)
+  if(['dust','watch','threads','gravity'].includes(s.kind)) {
+    const opts={game,t,stage,save,button,watchFace,audio,complete:()=>{audio.play('complete');go(game.step+1)}}
+    stopFlight=s.kind==='gravity'?gravity(opts):puzzle(s.kind,opts)
+    return
+  }
   if (s.kind === 'signal') return tuneSignal()
   if (s.kind === 'ending') return ending()
-  const actions = s.input ? composer(s.input) : `<div class="actions">${button('next',s.button,true,'next')}</div>`
+  const activePlan=operations[s.answer]?planFor(game,s.answer):null
+  const planBadge=activePlan?`<span class="installed">${icon('check')} ${t(activePlan[3],activePlan[4])}</span>`:''
+  const actions = s.input ? composer(s.input) : s.choice?
+    `<div class="actions choices">${s.options.map(([zh,en],i)=>button('answer'+i,t(zh,en),i===0)).join('')}</div>`:
+    `<div class="actions"><button class="auto" data-action="auto"></button>${activePlan?button('revise',t('改指令','Revise')):''}${button('next',s.button,true,'next')}</div>`
   const reply = game.answers[s.answer]
   const source = reply ? `<small>${reply.live && reply.lang===prefs.lang ? 'Gemini' : t('本地对白','Local script')}</small>` : ''
   const flightStat = s.flightStat && game.flight ? `<span class="stat">${t('航行用时','Flight')} ${game.flight.seconds} s · ${t('碰撞','Impacts')} ${game.flight.hits}</span>` : ''
   stage.innerHTML = `<section class="box dialogue">
     <div class="story-row">${portrait(s.actor)}
     <div class="story-copy"><h2 class="speaker ${s.who==='CASE'?'CASE':''}">${s.who} ${source}${flightStat}</h2>
-    <p id="line" aria-label="${escapeHTML(s.line)}"></p></div></div>${actions}</section>`
+    ${s.report?`<div class="brief">${readings(s.report)}<small></small></div>`:''}
+    <p id="line" aria-label="${escapeHTML(s.line)}"></p>${planBadge}</div></div>${actions}</section>`
   const el = $('#line')
   if (!prefs.fast && animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const chars = Array.from(s.line)
@@ -245,10 +393,14 @@ function showScene(animate) {
     typing = {el,text:s.line,timer}
     el.addEventListener('click', finishText)
   } else el.textContent = s.line
+  syncAuto()
+  const analyzing=s.report&&api.configured&&prefs.reports&&!game.reports[s.report]
+  if(analyzing)report(s)
   if (animate) {
+    if(s.branch==='sound')audio.play(game.decisions.sound?'rustle':'rain')
     if (s.surf) audio.play('surf')
     audio.play('message')
-    speak(s.line,s.who)
+    if(!analyzing)speak(s.line,s.who)
   }
 }
 
@@ -257,80 +409,48 @@ function ending() {
   stage.innerHTML = `<section class="box ending">
     <div class="eyebrow">INTERSTELLAR　/　${t('终章','EPILOGUE')}</div>
     <h2>${t('在新的太阳下','Under a new sun')}</h2>
-    <p>${t('库珀和 TARS 再次启航。飞行记录里，还留着你在墨菲生日那天说的话。','Cooper and TARS set out again. The recorder still holds the words you left on Murph’s birthday.')}</p>
-    <blockquote>“${escapeHTML(game.messages.letter || '')}” <small>— ${t('库珀','Cooper')}</small></blockquote>
+    <p>${t('库珀和 TARS 再次启航。','Cooper and TARS set out again.')+(game.messages.letter?t('飞行记录里，还留着你在墨菲生日那天说的话。',' The recorder still holds the words you left on Murph’s birthday.'):'')}</p>
+    ${game.messages.letter?`<blockquote>“${escapeHTML(game.messages.letter)}” <small>— ${t('库珀','Cooper')}</small></blockquote>`:''}
+    <p class="tally">${t('救援余时 ','Rescue margin ')}${game.rescue?.margin??'—'} s　·　${t('对接次数 ','Clamp attempts ')}${game.dock?.attempts??'—'}　·　${t('变轨点火 ','Burns ')}${game.orbit.shots}</p>
     <div class="actions">${button('reset',t('重新开始','Restart'))}${button('home',t('主菜单','Main menu'),true)}</div>
     </section>`
 }
+const missionPlans={flight:'approach',rescue:'ocean',ice:'ridge',dock:'spin'}
 function fly(kind) {
   stage.dataset.kind = 'flight'
-  stage.innerHTML = `<section id="flight"><h2></h2><canvas width="480" height="270" id="flightCanvas" tabindex="0"></canvas><p></p></section>`
+  const surface=kind==='ice'||kind==='rescue'
+  const pad=surface?`<div class="pad">${['left','right','jump','use'].map(k=>`<button type="button" class="btn" data-move="${k}"></button>`).join('')}</div>`:''
+  stage.innerHTML = `<section id="flight" class="${surface?'surface':''}"><h2></h2><canvas width="480" height="270" id="flightCanvas" tabindex="0"></canvas>${pad}<p></p></section>`
   flightLabels()
-  const launch = kind==='dock' ? startDock : startFlight
+  const launch = surface?startSurface:kind==='dock'? startDock : startFlight
   stopFlight = launch($('#flightCanvas'),{
-    lang:prefs.lang,assist:prefs.assist,sound:name=>audio.play(name),
-    onComplete(stats){ game[kind]=stats; go(game.step+1) }
+    kind,plan:planFor(game,missionPlans[kind])[0],lang:prefs.lang,assist:prefs.assist,sound:name=>audio.play(name),
+    onComplete(stats){game[kind]=stats;go(game.step+1)}
   })
 }
 function flightLabels() {
-  const docking = script(game,t).kind==='dock'
-  const title = docking ? t('与永恒号对接','Dock with Endurance') : t('穿过 3 枚青色航标','Fly through 3 cyan markers')
-  $('#flight h2').textContent = title
+  const kind=script(game,t).kind
+  const [,,,zh,en]=planFor(game,missionPlans[kind])
+  const title={
+    dock:t('与永恒号对接','Dock with Endurance'),flight:t('穿过 3 枚青色航标','Cross 3 cyan markers'),
+    rescue:t('米勒星 · 巨浪来袭','Miller · Incoming wave'),ice:t('曼恩星 · 冰原求生','Mann · Thin ice')
+  }[kind]
+  $('#flight h2').textContent=title+'　·　'+t(zh,en)
   $('#flightCanvas').setAttribute('aria-label',title)
-  $('#flight p').textContent = docking ?
-    t('按住空格键或画面加速，指针进入绿色区域时松开','Hold Space or press the screen to spin up. Release in the green zone.') :
-    t('方向键 / WASD 或按住拖动飞船　·　避开陨石','Arrows / WASD or hold and drag to steer  ·  Avoid asteroids')
-  stopFlight?.setLanguage(prefs.lang)
-}
-
-function codePanel(mode) {
-  const dust = mode==='dust'
-  const sequence = signals[mode]
-  const options = dust ? ['0','1'] : ['.','-']
-  const labels = dust ? [t('细线 0','Thin 0'), t('粗线 1','Thick 1')] : [t('短 ·','Dot ·'),t('长 —','Dash —')]
-  const title = dust ? t('尘埃中的二进制','Binary in the dust') : t('拨动手表秒针','Move the second hand')
-  stage.innerHTML=`<section class="box tuner cipher">
-    <h2>${title}<small></small></h2>
-    <div class="cipher-info">${dust?'':watchFace()}<p>${dust ? t('从左到右读出第一组条纹。细线是 0，粗线是 1。','Read the first group from left to right. Thin lines are 0, thick lines are 1.') :
-      t('跟随 TARS 的摩斯码，依次发送短脉冲和长脉冲。','Trace the Morse sequence from TARS using short and long pulses.')}</p></div>
-    <div class="sequence ${mode}">${[...sequence].map((v,i)=>`<div class="bit" aria-label="${v}"><i class="${v===options[0]?'short':'long'}"></i><b></b></div>`).join('')}</div>
-    <div class="actions">${button('first',labels[0])}${button('second',labels[1])}</div>
-    <div class="actions"><span id="hint" role="status"></span>${button('decode',dust?t('解读坐标','Decode'):t('发送数据','Transmit'),true,'next')}</div>
-    </section>`
-  const decode=$('[data-action=decode]')
-  const keys=[$('[data-action=first]'), $('[data-action=second]')]
-  const status=$('#hint')
-  function update(){
-    const n = game[mode].length
-    if (!dust) {
-      const ticks = [...game.watch].reduce((k,v)=>k+(v==='.'?1:3),0)
-      $('#second-hand').style.transform='rotate('+(ticks*6)+'deg)'
-    }
-    const done = n===sequence.length
-    $('.cipher small').textContent=n+' / '+sequence.length
-    stage.querySelectorAll('.bit').forEach((el,i)=>{
-      el.classList.toggle('current',i===n)
-      el.classList.toggle('correct',i<n)
-      el.querySelector('b').textContent = i>=n?'':dust?sequence[i]:sequence[i]==='.'?'·':'—'
-    })
-    keys.forEach(el=>el.disabled=done)
-    decode.disabled=!done
-    status.textContent=done?t('校验通过','Verified'):''
-    if(done)decode.focus({preventScroll:true})
+  const labels=['◀','▶',t('跳跃','Jump'),t('行动','Act')]
+  stage.querySelectorAll('.pad .btn').forEach((b,i)=>b.textContent=labels[i])
+  $('#flight p').textContent={
+    dock:t('按住空格或画面加速，在绿色区间松开。逐个锁紧卡爪。','Hold Space or press the screen. Release in the green zone for each clamp.'),
+    flight:t('方向键 / WASD 或按住拖动飞船　·　避开陨石','Arrows / WASD or hold and drag to steer  ·  Avoid asteroids'),
+    ice:t('红色时按 K 格挡，再按 K 反击。脱身后用 ← → 移动，空格跳跃，长按 K 接通。','Press K on red to guard, K again to push. Then use ← →, Space to jump, hold K to connect.'),
+    rescue:t('← → 移动，空格跳过残骸和浪头。在布兰德身边长按 K 救援，再返回左侧。','Move with ← →, jump with Space. Hold K near Brand to free her, then return left.')
+  }[kind]
+  if(matchMedia('(pointer:coarse)').matches && ['ice','rescue'].includes(kind)) {
+    $('#flight p').textContent=kind==='ice'?
+      t('红色时点格挡，再点推开。向右跳过裂缝，靠近通讯器长按接通。','Guard on red. Tap Push, then jump right across the cracks and hold Link at the radio.'):
+      t('跳过残骸与浪头。靠近布兰德时长按救援，再带她返回左侧。','Jump the debris and waves. Hold Rescue by Brand, then carry her back left.')
   }
-  keys.forEach((el,i)=>el.onclick=()=>{
-    if (sequence[game[mode].length] !== options[i]) {
-      status.textContent=dust?t('再看看线条的粗细','Check the line width'):t('核对脉冲长短','Check pulse length')
-      audio.play('error')
-      return
-    }
-    game[mode]+=options[i]
-    save()
-    audio.play(i?'pickup':'tune')
-    update()
-  })
-  decode.onclick=()=>{if(game[mode]===sequence){audio.play('complete');go(game.step+1)}}
-  update()
+  stopFlight?.setLanguage(prefs.lang)
 }
 
 function tuneSignal() {
@@ -339,41 +459,40 @@ function tuneSignal() {
     <h2>${icon('bars')}${t('米勒的信号','Miller\'s signal')}<small></small></h2>
     <p>${t('调节青色波形，让它与橙色信号重合。','Match your cyan wave to the orange signal.')}</p>
     <canvas id="trace" width="270" height="56"></canvas>
-    ${slider(0,t('频率','Frequency'))}${slider(1,t('振幅','Amplitude'))}
+    ${slider(0,t('频率','Frequency'))}${slider(1,t('振幅','Amplitude'))}${slider(2,t('相位','Phase'))}
     <div class="actions"><span id="hint" aria-live="polite"></span>${button('lock',t('锁定信号','Lock signal'),true)}</div>
     </section>`
   const ctx = $('#trace').getContext('2d')
-  function plot(f,a,color) {
+  function plot(f,a,p,color) {
     ctx.fillStyle = color
     for (let x=0;x<270;x+=.5) {
-      const y = Math.round(27 + a*2.8*Math.sin(x*f*Math.PI/135))
+      const y = Math.round(27 + a*2.8*Math.sin(x*f*Math.PI/135+(p-1)*Math.PI/5))
       ctx.fillRect(Math.floor(x),y,1,2)
     }
   }
   function refresh() {
-    game.tune = [0,1].map(i=>{
+    game.tune = [0,1,2].map(i=>{
       const el = $('#wave'+i)
       el.nextElementSibling.textContent = el.value
       return +el.value
     })
-    const [f,a] = game.tune
+    const [f,a,p] = game.tune
     ctx.clearRect(0,0,270,56)
-    plot(7,3,'#ffae58')
-    plot(f,a,locked()?'#9fff9c':'#63e3ff')
-    $('.tuner small').textContent = t('同步 ','Sync ')+ Math.max(0,100-8*Math.abs(f-7)-7*Math.abs(a-3))+'%'
+    plot(...game.target,'#ffae58')
+    plot(f,a,p,locked()?'#9fff9c':'#63e3ff')
+    $('.tuner small').textContent = t('同步 ','Sync ')+ Math.max(0,100-6*game.tune.reduce((sum,x,i)=>sum+Math.abs(x-game.target[i]),0))+'%'
     $('#hint').textContent = locked()?t('波形已重合','Signal aligned'):''
     save()
   }
   stage.querySelectorAll('input').forEach(el=>el.oninput=()=>{ refresh();audio.play(locked()?'pickup':'tune') })
   refresh()
 }
-function locked() { return game.tune[0]===7 && game.tune[1]===3 }
+function locked() { return game.tune.every((v,i)=>v===game.target[i]) }
 function lockOn() {
   if (locked()) { audio.play('complete'); go(game.step+1); return }
   audio.play('error')
-  const [f,a] = game.tune
-  $('#hint').textContent = f!==7 ? (f<7?t('提高频率','Raise frequency'):t('降低频率','Lower frequency')) :
-    (a<3?t('增大振幅','Raise amplitude'):t('减小振幅','Lower amplitude'))
+  const i=game.tune.findIndex((n,i)=>n!==game.target[i])
+  $('#hint').textContent=[t('频率','Frequency'),t('振幅','Amplitude'),t('相位','Phase')][i] + (game.tune[i]<game.target[i]?' ↑':' ↓')
 }
 
 function modal(name, title, body) {
@@ -398,6 +517,7 @@ function closePanel() {
   panel.innerHTML=''
   stopFlight?.setModal(false)
   overlay = ''
+  syncAuto()
 }
 panel.addEventListener('cancel', e=>{e.preventDefault(); closePanel()})
 panel.addEventListener('click',e=>{
@@ -412,15 +532,16 @@ function settings() {
   modal('settings',t('游戏设置','Settings'),`
     <div class="pref">${t('语言','Language')}<button class="chip" data-action="lang">${icon('globe')}${t('中文 / EN','EN / 中文')}</button></div>
     <label class="pref">${t('音量','Volume')}<input type="range" min="0" max="100" id="volume" value="${volume}"><output>${volume}%</output></label>
+    ${toggle('reports',t('船员主动分析关卡表现','Crew performance reports'))}
     ${toggle('fast',t('即时显示对白','Instant text'))}
     ${window.speechSynthesis?toggle('voice',t('朗读对白','Read dialogue aloud')):''}
-    ${toggle('assist',t('飞行与对接辅助','Flight and docking assist'))}
+    ${toggle('assist',t('动作关卡辅助','Action assist'))}
     <div class="connection">
       <b>${icon('bars')} ${api.configured?escapeHTML(api.model):t('本地对白','Local dialogue')}</b>
       <p>${api.configured?t('已配置 Gemini。发送的文字和近期对话会传给模型。','Gemini configured. Sent text and recent turns go to the model.'):
       t('在服务端 .env 填入 GEMINI_API_KEY 并刷新页面，即可与 Gemini 船员对话。','Set GEMINI_API_KEY in the server .env and reload this page for Gemini dialogue.')}</p>
     </div>
-    <div class="actions">${hasSave?button('reset',t('重新开始','Restart')):''}${button('close',t('完成','Done'),true)}</div>`)
+    <div class="actions">${hasSave?button('map',t('章节','Chapters')):''}${hasSave?button('reset',t('重新开始','Restart')):''}${button('close',t('完成','Done'),true)}</div>`)
   $('#volume').oninput = e=>{
     prefs.volume = +e.target.value / 100
     e.target.nextElementSibling.textContent = e.target.value+'%'
@@ -429,7 +550,7 @@ function settings() {
   }
   panel.querySelectorAll('input[type="checkbox"]').forEach(el=>el.onchange=()=>{
     prefs[el.name] = el.checked
-    stopFlight?.setAssist(prefs.assist)
+    stopFlight?.setAssist?.(prefs.assist)
     updatePrefs()
     audio.play('click')
     if (el.name === 'voice' && el.checked) speak(t('通信已接通。','Channel open.'),'CASE')
@@ -446,13 +567,15 @@ function composer(mode) {
   const key = mode==='chat' ? bot : mode
   const limit = mode==='chat'?800:180
   const prompt = mode==='chat' ? t('与 '+bot+' 对话…','Message '+bot+'…') :
-    mode==='orders'?t('向 TARS 提问或下达指令…','Ask TARS or give an order…'):t('留给墨菲的话…','A message for Murph…')
+    operations[mode]?t('说说你的想法，或让 '+operations[mode][0]+' 决定…','Tell '+operations[mode][0]+' your priorities…'):t('留给墨菲的话…','A message for Murph…')
   return `<form class="composer" data-mode="${mode}" data-key="${key}">
+    ${operations[mode]?`<div class="orders">${operations[mode].slice(1).map((a,i)=>button('pick'+i,t(a[1],a[2]))).join('')}</div>`:''}
     <div class="input-row">
       <input name="text" type="text" maxlength="${limit}" value="${escapeHTML(drafts[key] || '')}" placeholder="${prompt}" aria-label="${prompt}" required autocomplete="off">
       ${control('mic','mic',t('语音输入','Voice input'))}
       <button class="btn hot" type="submit" aria-label="${t('发送','Send')}">${icon('send')}<span>${t('发送','Send')}</span></button>
     </div>
+    ${mode==='orders'?`<label class="brief-opt"><input type="checkbox" name="radioReports" ${prefs.reports?'checked':''}>${t('允许船员将关卡成绩交给 Gemini 分析并主动回报','Let crew analyze mission results with Gemini')}</label>`:''}
     <div role="status" class="feedback">${linkLabel()}</div>
   </form>`
 }
@@ -468,6 +591,7 @@ function openChat(pick=true) {
   modal('chat',t('船员通讯','Crew radio'),`
     <div class="tabs">${tab('TARS',t('技术与导航','Navigation'))}${tab('CASE',t('驾驶与救援','Flight & rescue'))}</div>
     <section aria-label="${t('对话记录','Radio log')}" class="radio-log" role="log"></section>
+    ${inGame?button('askHint',t('询问当前任务','Ask about this task')):''}
     ${composer('chat')}`)
   fillLog()
 }
@@ -553,14 +677,15 @@ async function transmit(form) {
   finishText()
   const {mode,key} = form.dataset
   const chat = mode==='chat'
-  const robot=chat?bot:mode==='letter'?'CASE':'TARS'
+  const operation=operations[mode]?mode:undefined
+  const robot=chat?bot:operation?operations[mode][0]:'CASE'
   const controller = new AbortController()
   pending = controller
   const log = game.log[robot]
   const payload = {
-    lang:prefs.lang,robot,message,
+    lang:prefs.lang,robot,message,operation,
     history:log.slice(-12).map(({role,text})=>({role,text})),
-    context:context(game,t,mode)
+    context:context(game,t,mode,stopFlight?.telemetry?.())
   }
   if (chat) fillLog(message)
   audio.play('transmit')
@@ -572,13 +697,15 @@ async function transmit(form) {
   skip.textContent=t('使用本地对白','Use local script')
   skip.onclick=()=>controller.abort()
   if (api.configured) status.append('　',skip)
-  let reply, failure
+  let reply, failure, chosen
   const timer = setTimeout(()=>controller.abort('timeout'),28000)
   try {
     if (api.configured) {
       const r = await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal})
       const data = await r.json()
-      if (r.ok && data.reply?.trim()) reply=data.reply
+      if (r.ok && data.reply?.trim() && (!operation || operations[mode].slice(1).some(a=>a[0]===data.action))) {
+        reply=data.reply;chosen=data.action
+      }
       else if (data.error==='not_configured') api.configured=false
       else failure = errorReason(data.error)
     }
@@ -595,6 +722,7 @@ async function transmit(form) {
   if (chat) {
     if (!reply) answer.text=localAnswer(game,robot,message,t)
   } else {
+    if(operation)game.plans[mode]=chosen || localPlan(mode,message)
     game.messages[mode]=message
     game.answers[mode]=answer
     if (!reply) answer.text=script({...game,step:game.step+1},t).line
@@ -621,10 +749,12 @@ document.addEventListener('submit',e=>{
   if (e.target.matches('.composer')) transmit(e.target)
 })
 document.addEventListener('input',e=>{
+  if(e.target.name==='radioReports'){prefs.reports=e.target.checked;updatePrefs()}
   if (e.target.name==='text') drafts[e.target.form.dataset.key]=e.target.value
 })
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) { stopMic(); cancelSpeech() }
+  else syncAuto()
 })
 
 init()

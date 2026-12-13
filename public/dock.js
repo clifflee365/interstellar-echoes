@@ -153,7 +153,7 @@ function lander() {
   return c.canvas
 }
 
-export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=false }) {
+export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=false, plan }) {
   const c = canvas.getContext('2d')
   c.imageSmoothingEnabled = false
   const sky = planet(), station = endurance(), ship = lander()
@@ -163,7 +163,9 @@ export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=
   canvas.style.touchAction = 'none'
   const green = '#80ffb9', yellow = '#ffbe70', pale = '#e6f2ff', blue = '#80eaff'
   const text = (zh,en) => lang === 'zh' ? zh : en
-  const band = () => assist ? 15 : 9
+  let clamps=0
+  const required=plan==='trim'?2:3
+  const band = () => assist ? 15 : (plan==='gyro'?2:1)*(6-clamps)
   const inBand = () => abs(speed-TARGET) <= band()
   let elapsed=0, last, angle=0, start=0, speed=0, attempts=0, source=null, end=null
   let stopped=false, modal=false, blurred=false, raf, failed=0, slow=false
@@ -175,7 +177,7 @@ export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=
   }
   function readSpeed(now) {
     const wasReady = inBand()
-    speed = min(MAX, ACCEL * (now - start) / 1000)
+    speed = min(MAX, (ACCEL+clamps*9) * (now - start) / 1000)
     if (!wasReady && inBand()) sound('pickup')
   }
   function press(key) {
@@ -193,6 +195,12 @@ export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=
     readSpeed(performance.now())
     attempts++
     if (inBand()) {
+      clamps++
+      if(clamps<required){
+        speed=0
+        sound('transmit')
+        return
+      }
       end=elapsed
       speed=TARGET
       sound('complete')
@@ -273,8 +281,9 @@ export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=
     rect(c,cursor-1,224,3,21,pale)
     for(let j=0;j<6;j++)rect(c,cursor-5+j,220+j,11-2*j,1,pale)
 
+    for(let i=0;i<3;i++)rect(c,16+i*14,250,11,6,locked||i<clamps?green:i===2&&required===2?blue:'#4c618b')
     const over = speed>TARGET+margin
-    let label=text('按住加速','HOLD TO SPIN UP'), color=pale
+    let label=text('卡爪 '+(clamps+1)+' · 按住加速','CLAMP '+(clamps+1)+' · HOLD TO SPIN'), color=pale
     if (locked) { label=progress<1?text('同步完成','IN SYNC'):text('对接成功','DOCKED'); color=green }
     else if(failed>0) {
       label=slow?text('过早松开，再试一次','TOO SLOW / TRY AGAIN'):text('转速过高，再试一次','TOO FAST / TRY AGAIN')
@@ -343,6 +352,7 @@ export function startDock(canvas, { lang='zh', onComplete, sound=()=>{}, assist=
   }
   stop.setModal=visible=>{modal=visible;pause()}
   stop.setLanguage=value=>{lang=value;draw()}
+  stop.telemetry=()=>({rpm:round(speed),clamps,required,attempts,band:band()})
   stop.setAssist=value=>{assist=value;draw()}
   draw()
   raf=requestAnimationFrame(frame)

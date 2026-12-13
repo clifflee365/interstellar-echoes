@@ -170,7 +170,7 @@ function hud(ctx, count, hits, t) {
   });
 }
 
-export function startFlight(canvas, {lang, onComplete, onBeacon, sound = () => {}, assist = false, variant = 0}) {
+export function startFlight(canvas, {lang, onComplete, onBeacon, sound = () => {}, assist = false, plan, variant = 0}) {
   const ctx = canvas.getContext('2d'), rnd = seeded(12 + variant);
   const sky = backdrop(variant === 1), hullSprite = spacecraft();
   const rocks = [], particles = [], stars = [];
@@ -211,7 +211,7 @@ export function startFlight(canvas, {lang, onComplete, onBeacon, sound = () => {
     target = {x: y ? x : x + 86, y: y ?? levels[0]};
   }
   function update(dt) {
-    const speed = assist ? 40 : variant ? 79 : 65;
+    const speed = assist ? 40 : variant ? 79 : plan==="brake"?49:65;
     if (crossing) crossing.age += dt;
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -263,7 +263,7 @@ export function startFlight(canvas, {lang, onComplete, onBeacon, sound = () => {
         sound('hit');
       }
     }
-    if (hypot(ship.x - target.x, ship.y - target.y) < (assist ? 30 : 21)) {
+    if (hypot(ship.x - target.x, ship.y - target.y) < (assist || plan==="scope" ? 32 : 21)) {
       count++;
       if (variant) crossing = {age:0, y:target.y};
       onBeacon?.(count);
@@ -400,6 +400,7 @@ export function startFlight(canvas, {lang, onComplete, onBeacon, sound = () => {
     pause(document.hidden);
   };
   stop.setLanguage = (value) => { lang = value; draw(); };
+  stop.telemetry=()=>({hits,beacons:count,seconds:Math.round(t),shipY:Math.round(ship.y),targetY:Math.round(target.y)})
   stop.setAssist = (value) => { assist = value; };
   return stop;
 }

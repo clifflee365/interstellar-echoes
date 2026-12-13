@@ -116,6 +116,10 @@ function syncEffects() {
 // Cues are short so they can sit over the score without obscuring speech.
 const cues = {
   surf:     [],
+  rain:     [],
+  rustle:   [],
+  dot:      [[0,78,.23,.16]],
+  dash:     [[0,72,.22,.53]],
   hover:    [[0, 81, .025, .12]],
   click:    [[0, 71, .085, .15], [.043, 76, .053, .18]],
   open:     [[0, 57, .085, .46], [.065, 64, .08, .42], [.13, 69, .061, .62]],
@@ -156,6 +160,15 @@ export const audio = {
     const now = ctx.currentTime
     if (now - recent.get(name) < (name === 'hover' ? .095 : .055)) return
     recent.set(name, now)
+    if(name==='rain'||name==='rustle'){
+      const field=ctx.createBufferSource(),wind=ctx.createBiquadFilter(),level=ctx.createGain()
+      field.buffer=noise;field.loop=true;field.playbackRate.value=.86
+      wind.type='bandpass';wind.frequency.value=name==='rain'?2400:880
+      level.gain.value=0;level.gain.linearRampToValueAtTime(.086,now+.8)
+      level.gain.exponentialRampToValueAtTime(.0001,now+7)
+      field.connect(wind).connect(level).connect(bus)
+      field.start(now);field.stop(now+7)
+    }
     if (name === 'surf') {
       surf(bus, now)
       surf(bus, now + 2.8)

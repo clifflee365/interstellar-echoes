@@ -39,12 +39,13 @@ export function wordmark() {
 }
 
 export function portrait(who) {
+  who=({dad:'log',adult:'birthday',old:'elder',boy:'tom'})[who]||who
   const machine = who==='TARS'||who==='CASE'
   const suit = who==='log'||who==='amelia'||who==='romilly'||who==='mann'
-  const hair = {murph:'#ab5227',birthday:'#b4552a',tom:'#925436',professor:'#bec0ce',doctor:'#644939',mann:'#b78c54'}[who]||'#382731'
+  const hair = {grandpa:'#f2edd8',elder:'#d3cfcc',doyle:'#9c6550',murph:'#ab5227',birthday:'#b4552a',tom:'#925436',professor:'#bec0ce',doctor:'#644939',mann:'#b78c54'}[who]||'#382731'
   const face = who==='romilly'?'#9e664a':'#efb283'
   const shade = who==='romilly'?'#674239':'#c6805b'
-  const long = ['murph','birthday','amelia'].includes(who)
+  const long = ['murph','birthday','amelia','elder'].includes(who)
   const columns = [6,11,16,21].map((x,i)=>`<g transform="translate(${x} ${who==='TARS'?3:4})">
     <rect width="5" height="25" fill="#171c2a"/>
     <rect width="4" height="24" fill="${i%2?'#8993aa':'#b8c1cf'}"/>
@@ -76,6 +77,25 @@ export function stars(canvas) {
     const w = Math.ceil(innerWidth/2), h = Math.ceil(innerHeight/2)
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
     ctx.clearRect(0,0,w,h)
+    const scene=canvas.dataset.scene
+    if(scene!=='title' && scene!=='saturn' && scene!=='orbit' && scene!=='vista'){
+      const snow=scene==='mann', dust=['farm','room','station','edmunds','time'].includes(scene)
+      if(scene==='messages'){
+        ctx.fillStyle='#84d8ff10'
+        for(let y=(t*.018)%5;y<h;y+=5)ctx.fillRect(0,Math.floor(y),w,1)
+        return
+      }
+      if(!snow&&!dust)return
+      for(const [a,b,o] of points){
+        const x=(a*w+t*(snow?.027:.003)*(1+o*.2))%w
+        const y=(b*h*1.6+t*(snow?.042:.002)+Math.sin(o+t*.0007)*3)%h
+        ctx.globalAlpha=.28+.21*Math.sin(t*.001+o*3)
+        ctx.fillStyle=snow?'#eaffff':'#ffe8a3'
+        ctx.fillRect(Math.floor(x),Math.floor(y),o>7?2:1,1)
+      }
+      ctx.globalAlpha=1
+      return
+    }
     for (const [a,b,offset] of points) {
       if (a > .52 && b < .58) continue
       const x = Math.floor(a*w), y = Math.floor(b*h)

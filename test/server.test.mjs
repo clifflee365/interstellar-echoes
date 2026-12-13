@@ -189,3 +189,20 @@ test('detects Neon key updates on page refresh without exposing the key', async 
   await writeFile(configFile,'GEMINI_API_KEY=')
   assert.equal((await post()).status,503)
 })
+
+test('Gemini can select only a tool assigned to this operator and scene', async t=>{
+  let action='winch'
+  const fetchImpl=t.mock.fn(async ()=>Response.json({status:'completed',steps:[{
+    type:'model_output',content:[{type:'text',text:JSON.stringify({action,reply:'Line ready.'})}]
+  }]}))
+  const {post}=await start(t,{key,fetchImpl})
+  const turn={...user,robot:'CASE',operation:'ocean'}
+  assert.equal((await post({...turn,robot:'TARS'})).status,400)
+  assert.equal((await post({...turn,operation:'toString'})).status,400)
+  assert.equal(fetchImpl.mock.callCount(),0)
+  assert.deepEqual(await (await post(turn)).json(),{action:'winch',reply:'Line ready.'})
+  const request=JSON.parse(fetchImpl.mock.calls[0].arguments[1].body)
+  assert.deepEqual(request.response_format.schema.properties.action.enum,['winch','fins'])
+  action='tank'
+  assert.equal((await post(turn)).status,502)
+})
