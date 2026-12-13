@@ -61,3 +61,19 @@ PORT=5173
 ## 测试与资源
 
 `npm test` 运行服务端、音频传输和剧情测试。模型响应使用模拟数据，测试不会调用真实 Gemini。美术说明、原图路径、字体许可与生成提示词见 [场景美术](docs/art.md)。
+
+## Cloudflare 生产环境
+
+[线上游戏](https://interstellar-echoes.ai72labs.com) 使用 Worker `interstellar-echoes` 与静态资源。`cloudflare.config.ts` 指定自定义域名、模型和限流配置。`vite.config.js` 只复制游戏运行所需的文件。剧本 PDF、本地配置和源码压缩包不随静态资源上线。
+
+使用 Node.js 24 的最新维护版本和 npm。在仓库根目录执行 `npm ci` 后，用 `npx cf auth whoami` 核对目标账户，必要时运行 `npx cf auth login`。
+
+```sh
+npm test
+npm run build
+npm run deploy -- --prebuilt --dry-run
+```
+
+首次部署或更换密钥时，确认本地 `.env` 或环境变量中已设置 `GEMINI_API_KEY`，执行 `npm run deploy:with-key -- --prebuilt`。脚本仅将该字段写入临时文件，作为 Worker Secret 上传，退出时清理临时文件。后续常规发布使用 `npm run deploy`，沿用云端密钥。不要将整份本地配置上传。
+
+线上 `/api/chat` 要求来自游戏页面的同源 JSON 请求。每个 Cloudflare 边缘节点分别限制每个来源 IP 每分钟 10 次、整个游戏每分钟 30 次。此限制不能保证全局费用上限。超限或服务不可用时仍可使用本地对白。

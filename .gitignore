@@ -6,3 +6,7 @@ node_modules/
 *.log
 
 dist/
+.cloudflare/
+.wrangler/
+.dev.vars
+.dev.vars.*
